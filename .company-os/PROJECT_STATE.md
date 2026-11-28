@@ -44,7 +44,7 @@ terza chiedeva un `FINAL_HANDOFF` aggiornato, e TASK-011 lo ha scritto.
 **Il charter §8 è stato rispettato**: l'agente si è fermato e ha preparato l'handoff; il merge è
 stato autorizzato esplicitamente da un umano e solo allora eseguito.
 
-## ▶▶▶▶▶▶▶▶▶▶▶▶▶▶▶▶▶▶▶▶▶▶▶ PHASE 37, seguito — taste-skill sincronizzata: il Knowledge Hub copia intere le skill grandi — 2026-11-28, non committata
+## ▶▶▶▶▶▶▶▶▶▶▶▶▶▶▶▶▶▶▶▶▶▶▶ PHASE 37, seguito — taste-skill sincronizzata: il Knowledge Hub copia intere le skill grandi — 2026-11-28, integrata in `master` e pushata il 2026-11-28
 
 > **Leggere prima questa sezione.** Sostituisce, dove diverge, tutto ciò che segue. Solo control plane (Knowledge Hub)
 > e ADR-036; nessun cambio del contratto API né dello schema.
@@ -52,6 +52,11 @@ stato autorizzato esplicitamente da un umano e solo allora eseguito.
 - **Direttiva** dell'operatore del 2026-11-28: «Ho aggiunto taste-skill a AI-COMPANY-OS e a tutti i miei agenti ma non
   appare nell'elenco di skill dei miei agenti nella console di AI-COMPANY-OS. Sincronizza la skill su tutto». Poi, alla
   domanda su Antigravity e Verdent: «Sì anche lì e aggiungi anche le altre skills». Stesso branch e working tree.
+- **Integrazione**, su richiesta dell'operatore del 2026-11-28 («Esegui il commit, mergia su master/origin e pusha»;
+  charter §8): commit su `autonomous/phase-37-one-ecosystem` sopra `d9beb98`, `2cfcf2e` correzione, test e ADR-036,
+  `1165938` stato; fast-forward di `master` da `d9beb98` a `1165938` senza cambiare branch, nessun merge commit, nessun
+  force (`origin/master` era fermo a `d9beb98`); push di `master` e del branch di fase. Poi, allo stesso modo, questo
+  aggiornamento dello stato. Restano fuori, non tracciate, le schermate `.impeccable/review/*.jpg`.
 - **Causa**: `npx skills add Leonxlnx/taste-skill -g` aveva messo `design-taste-frontend` (taste-skill 2.5.1, 1631 file,
   39 MB) in `~/.claude/skills`, `~/.agents/skills` e `~/.openclaw/skills`; la console prende le skill degli agenti dalla
   libreria, dove non c'era. «Importa nella libreria» non l'avrebbe portata: `Fingerprints.files` si fermava in silenzio
