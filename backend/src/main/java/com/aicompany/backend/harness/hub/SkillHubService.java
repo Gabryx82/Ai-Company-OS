@@ -589,6 +589,11 @@ public class SkillHubService {
         Map<String, byte[]> withMarker = new TreeMap<>(rendered);
         withMarker.put(Fingerprints.MARKER, new HubMarker(entry.getKey(), libraryPrint, copyPrint, Instant.now()).json());
         HubFiles.Swap swap = files.write(dest, withMarker, appId + "-" + entry.getKey());
+        // The folder the entry was imported from may be this one: it now holds the Hub's copy, not a change there.
+        String sourceReference = target.id() + ":" + entry.getKey() + "/SKILL.md";
+        installations.findByResourceId(entry.getId())
+                .filter(p -> SkillInstallation.APP.equals(p.getProvider()) && sourceReference.equals(p.getReference()))
+                .ifPresent(p -> p.sourceReplacedByCopy(copyPrint));
         return new DeployResult(appId, outcome, dest.toString(), swap.backup().map(Path::toString).orElse(null),
                 outcome.equals("CREATED") ? "Installata in " + locations.app(appId).name()
                         : "Aggiornata in " + locations.app(appId).name());
@@ -1084,7 +1089,7 @@ public class SkillHubService {
     private static Map<String, byte[]> readFolder(Path folder) {
         Map<String, byte[]> out = new LinkedHashMap<>();
         long total = 0;
-        for (Path file : Fingerprints.files(folder)) {
+        for (Path file : Fingerprints.whole(folder)) {
             String relative = Fingerprints.relative(folder, file);
             byte[] bytes = bytes(file);
             total += bytes.length;

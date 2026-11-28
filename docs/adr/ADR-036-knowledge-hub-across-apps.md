@@ -1,6 +1,7 @@
 # ADR-036 — Il Knowledge Hub come punto unico: le skill di ogni app, i marketplace, la sincronizzazione
 
-- **Stato**: Accettata e implementata (PHASE 31)
+- **Stato**: Accettata e implementata (PHASE 31). Ritoccata il 2026-11-28 (PHASE 37): i limiti di un pacchetto e la
+  lettura intera di una cartella da copiare (§6).
 - **Data**: 2026-10-07
 - **Decisa da**: agente, su direttiva umana del 2026-10-07 («trasformare il Knowledge Hub in un punto
   unico» per le skill e le knowledge di tutti gli agenti, «senza rimuovere o modificare negativamente ciò
@@ -147,6 +148,11 @@ fonti e destinazioni.
 - **Stato di una copia**, dal confronto delle impronte: *sincronizzata*, *da aggiornare* (è cambiata la
   libreria), *modificata nell'app* (si può riportare nella libreria, e le altre copie intatte seguono),
   *conflitto* (sono cambiate entrambe), *non più in libreria*.
+- **La copia sopra la sua fonte** (2026-11-28): quando il Hub scrive la copia di una voce proprio nella
+  cartella da cui la voce è stata importata, la provenienza prende l'impronta di quella copia. Prima
+  la sovrascrittura risultava «cambiata nell'app dopo l'importazione», perché la libreria tiene il
+  `SKILL.md` con fine riga LF e la cartella di partenza poteva averlo in CRLF (taste-skill). Una
+  modifica fatta lì dopo resta un aggiornamento.
 
 **Impronte**: `content` (ogni byte di ogni file, per percorso) dove il Hub decide se può sovrascrivere;
 `quick` (il `SKILL.md` e nome e dimensione degli altri file) per la sincronizzazione periodica.
@@ -171,8 +177,13 @@ Organizzati come il Mockup Hub (ADR-032): una ricerca, uno scaffale. Catalogo in
 
 Difese: solo HTTPS verso quattro host (`HubWeb.HOSTS`), nessun redirect seguito, URI costruiti dal
 server con parti validate; nel pacchetto solo percorsi relativi e semplici (niente `..`, unità, nomi di
-dispositivo), al massimo 1000 file, 16 MB l'uno, 64 MB in tutto (erano 150 file, 1 MB, 8 MB: rifiutavano 10 delle
-341 skill di questo PC, fra cui `impeccable` con un indice di font di 1,05 MB; la più grande misurata è di 7 MB); link simbolici e file nascosti esclusi;
+dispositivo), al massimo 5000 file, 16 MB l'uno, 64 MB in tutto (erano 150 file, 1 MB, 8 MB: rifiutavano 10 delle
+341 skill di questo PC, fra cui `impeccable` con un indice di font di 1,05 MB; la più grande misurata è di 7 MB; il
+2026-11-28 i file sono passati da 1000 a 5000 per taste-skill 2.5.1, 1631 file in 39 MB); link simbolici e file nascosti esclusi.
+Una cartella che il Hub copia — nella libreria o da lì in un'app — si legge intera o si rifiuta, con il motivo: fino al
+2026-11-28 la lettura si fermava in silenzio al 500° file e al sesto livello, e su Windows taste-skill perdeva il suo
+`SKILL.md` (che nell'ordine viene dopo `assets/` e `scripts/`). Una rinomina che Windows rifiuta perché un altro programma
+tiene aperto un file appena scritto (l'antivirus) si riprova per circa 4,5 secondi;
 l'anteprima mostra file, `SKILL.md` e un avviso quando ci sono script. Nessuna credenziale, nessun
 costo: le API usate sono pubbliche e in sola lettura. GitHub anonimo concede 60 richieste all'ora
 sull'API: gli alberi restano in cache 10 minuti e i frontmatter per sempre (per sha); il limite

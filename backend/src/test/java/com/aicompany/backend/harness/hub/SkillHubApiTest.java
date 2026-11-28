@@ -687,6 +687,89 @@ class SkillHubApiTest extends AbstractPostgresTest {
         assertThat(Files.size(home.resolve(".codex/skills/impeccable/scripts/data/font-index.json"))).isEqualTo(index.length);
     }
 
+    /**
+     * As taste-skill 2.5.1 (installed by the operator on 2026-11-28): 1631 files, and on Windows
+     * its SKILL.md sorts after every assets/, library/ and scripts/ file. The Hub read a folder only
+     * up to its 500th file, silently: the import lost SKILL.md and failed, and a copy lost the rest.
+     */
+    @Test
+    void aSkillOfMoreThanAThousandFilesIsImportedWholeAndCopiedOnWhole() throws Exception {
+        Path source = home.resolve(".claude/skills/design-taste-frontend");
+        String skillMd = "---\nname: design-taste-frontend\ndescription: >-\n  Builds company websites\n  that do not look templated.\n"
+                + "hooks:\n  Stop:\n    - hooks:\n        - type: command\n"
+                + "          command: 'node \"$HOME/.claude/skills/design-taste-frontend/scripts/gate.mjs\" --hook claude'\n"
+                + "---\n# Taste\n";
+        write(source.resolve("SKILL.md"), skillMd);
+        int icons = 1600;
+        for (int i = 0; i < icons; i++) {
+            write(source.resolve("assets/icons/set-" + (i % 8) + "/icon-" + i + ".svg"), "<svg id=\"" + i + "\"/>");
+        }
+        write(source.resolve("scripts/gate.mjs"), "// the finish gate\n");
+        int expected = icons + 2;
+        String id = FoundSkill.idOf("claude-code.personal", "design-taste-frontend/SKILL.md");
+        scanner.scan();
+
+        mockMvc.perform(post("/api/skill-hub/installed/" + id + "/import").contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.key").value("design-taste-frontend"));
+        Path imported = library.root().resolve("skills/design-taste-frontend");
+        assertThat(filesBelow(imported)).hasSize(expected);
+        assertThat(read(imported.resolve("SKILL.md"))).isEqualTo(skillMd);
+
+        // Into another application, whole, and with the hook its SKILL.md declares.
+        Files.createDirectories(home.resolve(".codex"));
+        deploy("design-taste-frontend", "codex", false).andExpect(status().isOk());
+        Path copy = home.resolve(".codex/skills/design-taste-frontend");
+        assertThat(filesBelow(copy)).hasSize(expected + 1).contains(Fingerprints.MARKER);
+        assertThat(read(copy.resolve("SKILL.md"))).isEqualTo(skillMd);
+    }
+
+    /**
+     * 2026-11-28, taste-skill: imported from Claude Code's folder, then the Hub's copy written over
+     * that very folder (the library keeps SKILL.md with LF, the folder had CRLF). The Hub reported
+     * the skill «changed in Claude Code after the import»: it was its own copy.
+     */
+    @Test
+    void theHubsCopyWrittenOverTheFolderAnEntryCameFromIsNotAChangeAtTheSource() throws Exception {
+        Path source = home.resolve(".claude/skills/crlf-skill");
+        write(source.resolve("SKILL.md"), "---\r\nname: crlf-skill\r\ndescription: Written on Windows\r\n---\r\n# CRLF\r\n");
+        write(source.resolve("notes.md"), "as installed\n");
+        String id = FoundSkill.idOf("claude-code.personal", "crlf-skill/SKILL.md");
+        scanner.scan();
+        mockMvc.perform(post("/api/skill-hub/installed/" + id + "/import").contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isCreated());
+
+        deploy("crlf-skill", "claude-code", true).andExpect(status().isOk());
+        assertThat(source.resolve(Fingerprints.MARKER)).exists();
+        assertThat(ids(postJson("/api/skill-hub/updates/check", null))).doesNotContain("src:crlf-skill");
+
+        // A change made there afterwards is still a change at the source.
+        write(source.resolve("notes.md"), "changed by the operator\n");
+        assertThat(ids(postJson("/api/skill-hub/updates/check", null))).contains("src:crlf-skill");
+    }
+
+    /** A folder too large to be copied whole is refused, and nothing reaches the library. */
+    @Test
+    void aSkillFolderDeeperThanTheHubReadsIsRefusedNotCutShort() throws Exception {
+        Path source = home.resolve(".claude/skills/deep-skill");
+        write(source.resolve("SKILL.md"), "---\nname: deep-skill\ndescription: Nested data\n---\n# Deep\n");
+        write(source.resolve("a/b/c/d/e/f/g/data.json"), "{}");
+        String id = FoundSkill.idOf("claude-code.personal", "deep-skill/SKILL.md");
+        scanner.scan();
+
+        mockMvc.perform(post("/api/skill-hub/installed/" + id + "/import").contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().is4xxClientError())
+                .andExpect(jsonPath("$.detail").value(org.hamcrest.Matchers.containsString("livelli")));
+        assertThat(library.root().resolve("skills/deep-skill")).doesNotExist();
+    }
+
+    /** Every regular file below a folder, by relative path with '/'. */
+    private static List<String> filesBelow(Path folder) throws IOException {
+        try (Stream<Path> walk = Files.walk(folder)) {
+            return walk.filter(Files::isRegularFile).map(p -> folder.relativize(p).toString().replace('\\', '/')).toList();
+        }
+    }
+
     @Test
     void aSkillFoundInAnApplicationIsImportedIntoTheLibraryAndItsSourceChangingIsAnUpdate() throws Exception {
         Path source = home.resolve(".claude/skills/commit-helper");

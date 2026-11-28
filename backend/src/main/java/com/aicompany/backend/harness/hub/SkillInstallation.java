@@ -107,6 +107,16 @@ public class SkillInstallation {
         this.installedAt = Instant.now();
     }
 
+    /**
+     * The Hub wrote its own copy of the entry over the very folder the entry was imported from
+     * (2026-11-28): that folder now holds the library's state, which is no change at the source.
+     */
+    public void sourceReplacedByCopy(String fingerprint) {
+        this.installedFingerprint = fingerprint;
+        this.latestFingerprint = fingerprint;
+        this.checkError = null;
+    }
+
     /** The operator brought a change of an application's copy into the library: that is the library's state now. */
     public void adoptedLocally(String local) {
         this.localFingerprint = local;

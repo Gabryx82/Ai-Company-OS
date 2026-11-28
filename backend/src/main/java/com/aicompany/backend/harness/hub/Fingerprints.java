@@ -29,7 +29,13 @@ public final class Fingerprints {
     /** The Hub's own file inside a copy it wrote; never part of a fingerprint. */
     public static final String MARKER = ".aicos-hub.json";
 
-    static final int MAX_FILES = 500;
+    /**
+     * One more than a package may have ({@link PackagePaths#MAX_FILES}): what the Hub can
+     * copy is seen whole, and a folder too large to copy is seen to be so -- not cut short,
+     * as it was at 500 files until 2026-11-28.
+     */
+    static final int MAX_FILES = PackagePaths.MAX_FILES + 1;
+    /** How deep below a skill's folder its files may be: {@code a/b/c/d/e/file} is six levels. */
     static final int MAX_DEPTH = 6;
 
     private Fingerprints() {
@@ -92,8 +98,48 @@ public final class Fingerprints {
         return sha256(all.toString());
     }
 
-    /** The regular files below a folder, sorted, at most {@link #MAX_FILES}; links and hidden entries left out. */
+    /**
+     * The regular files below a folder, sorted, at most {@link #MAX_FILES} and {@link #MAX_DEPTH}
+     * levels deep; links and hidden entries left out. For looking (scans, quick fingerprints,
+     * counts): what the Hub copies is read with {@link #whole}.
+     */
     public static List<Path> files(Path folder) {
+        try {
+            return walk(folder, MAX_FILES);
+        } catch (IOException | UncheckedIOException e) {
+            return new ArrayList<>();
+        }
+    }
+
+    /**
+     * Every file of a folder the Hub copies -- into the library, or from it into an
+     * application: all of them, or a refusal when the folder has more files than a
+     * package may have or files deeper than {@link #MAX_DEPTH} levels. A skill copied
+     * in part loses what its instructions point to, or its very SKILL.md.
+     */
+    public static List<Path> whole(Path folder) {
+        return whole(folder, PackagePaths.MAX_FILES);
+    }
+
+    static List<Path> whole(Path folder, int maxFiles) {
+        List<Path> all;
+        try {
+            if (deeperThanRead(folder)) {
+                throw HubProblemException.packageRefused("La cartella " + folder.getFileName() + " ha file a più di "
+                        + MAX_DEPTH + " livelli: il Knowledge Hub non la copia a metà");
+            }
+            all = walk(folder, maxFiles + 1L);
+        } catch (IOException | UncheckedIOException e) {
+            throw HubProblemException.notFound("La cartella " + folder + " non si legge: " + e.getMessage());
+        }
+        if (all.size() > maxFiles) {
+            throw HubProblemException.packageRefused("La cartella " + folder.getFileName() + " ha più di " + maxFiles
+                    + " file: il Knowledge Hub non la copia a metà");
+        }
+        return all;
+    }
+
+    private static List<Path> walk(Path folder, long limit) throws IOException {
         List<Path> out = new ArrayList<>();
         if (!Files.isDirectory(folder)) {
             return out;
@@ -104,12 +150,20 @@ public final class Fingerprints {
                     .filter(p -> noHiddenPart(folder, p))
                     .filter(p -> Files.isRegularFile(p, java.nio.file.LinkOption.NOFOLLOW_LINKS))
                     .sorted()
-                    .limit(MAX_FILES)
+                    .limit(limit)
                     .forEach(out::add);
-        } catch (IOException | UncheckedIOException e) {
-            return out;
         }
         return out;
+    }
+
+    /** Whether anything that is part of the skill lies below {@link #MAX_DEPTH} levels. */
+    private static boolean deeperThanRead(Path folder) throws IOException {
+        if (!Files.isDirectory(folder)) {
+            return false;
+        }
+        try (Stream<Path> walk = Files.walk(folder, MAX_DEPTH + 1)) {
+            return walk.anyMatch(p -> folder.relativize(p).getNameCount() > MAX_DEPTH && noHiddenPart(folder, p));
+        }
     }
 
     static String relative(Path folder, Path file) {

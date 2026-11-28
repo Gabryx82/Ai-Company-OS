@@ -17,11 +17,13 @@ import java.util.regex.Pattern;
  * with room for real skills. Measured on the operator's PC on 2026-10-07 (341
  * skills of every application): at most 139 files, a 7 MB folder, a 7 MB file
  * (Codex's {@code openai-templates}); {@code impeccable} has a 1.05 MB font index.
- * The first limits (150 files, 1 MB, 8 MB) refused 10 of those 341.
+ * The first limits (150 files, 1 MB, 8 MB) refused 10 of those 341. On 2026-11-28
+ * taste-skill 2.5.1 arrived with 1631 files in 39 MB (icons, photographs, components):
+ * the limit on files went from 1000 to 5000, the others stayed.
  */
 public final class PackagePaths {
 
-    public static final int MAX_FILES = 1000;
+    public static final int MAX_FILES = 5000;
     public static final int MAX_FILE = 16 * 1024 * 1024;
     public static final long MAX_TOTAL = 64L * 1024 * 1024;
 

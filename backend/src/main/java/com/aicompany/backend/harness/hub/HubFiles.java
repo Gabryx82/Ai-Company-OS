@@ -9,6 +9,7 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.nio.file.AccessDeniedException;
 import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.DirectoryNotEmptyException;
 import java.nio.file.FileSystemException;
@@ -133,13 +134,40 @@ public class HubFiles {
         }
     }
 
-    /** A rename when the two folders share a volume; a copy and a removal of the copy's source otherwise. */
-    private static void move(Path from, Path to) throws IOException {
+    /**
+     * A rename when the two folders share a volume; a copy and a removal of the copy's source otherwise.
+     * Windows refuses to rename a folder while another program holds one of its files open -- an
+     * antivirus reading the files just written, a search indexer -- and lets go within moments: a
+     * refused rename is tried again for a few seconds before it counts as a failure (2026-11-28,
+     * taste-skill's 1631 files copied into Codex).
+     */
+    static void move(Path from, Path to) throws IOException {
+        for (int attempt = 1; ; attempt++) {
+            try {
+                Files.move(from, to, StandardCopyOption.ATOMIC_MOVE);
+                return;
+            } catch (AtomicMoveNotSupportedException | DirectoryNotEmptyException e) {
+                copyTree(from, to);
+                deleteQuietly(from);
+                return;
+            } catch (AccessDeniedException e) {
+                if (attempt == MOVE_ATTEMPTS) {
+                    throw e;
+                }
+                pause(Math.min(25L << (attempt - 1), 1000L), e);
+            }
+        }
+    }
+
+    /** Ten attempts, 25 ms to 1 s apart: about four and a half seconds in all. */
+    static final int MOVE_ATTEMPTS = 10;
+
+    private static void pause(long millis, AccessDeniedException refused) throws AccessDeniedException {
         try {
-            Files.move(from, to, StandardCopyOption.ATOMIC_MOVE);
-        } catch (AtomicMoveNotSupportedException | DirectoryNotEmptyException e) {
-            copyTree(from, to);
-            deleteQuietly(from);
+            Thread.sleep(millis);
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+            throw refused;
         }
     }
 
