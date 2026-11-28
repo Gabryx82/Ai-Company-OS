@@ -44,6 +44,53 @@ terza chiedeva un `FINAL_HANDOFF` aggiornato, e TASK-011 lo ha scritto.
 **Il charter §8 è stato rispettato**: l'agente si è fermato e ha preparato l'handoff; il merge è
 stato autorizzato esplicitamente da un umano e solo allora eseguito.
 
+## ▶▶▶▶▶▶▶▶▶▶▶▶▶▶▶▶▶▶▶▶▶▶▶ PHASE 37, seguito — taste-skill sincronizzata: il Knowledge Hub copia intere le skill grandi — 2026-11-28, non committata
+
+> **Leggere prima questa sezione.** Sostituisce, dove diverge, tutto ciò che segue. Solo control plane (Knowledge Hub)
+> e ADR-036; nessun cambio del contratto API né dello schema.
+
+- **Direttiva** dell'operatore del 2026-11-28: «Ho aggiunto taste-skill a AI-COMPANY-OS e a tutti i miei agenti ma non
+  appare nell'elenco di skill dei miei agenti nella console di AI-COMPANY-OS. Sincronizza la skill su tutto». Poi, alla
+  domanda su Antigravity e Verdent: «Sì anche lì e aggiungi anche le altre skills». Stesso branch e working tree.
+- **Causa**: `npx skills add Leonxlnx/taste-skill -g` aveva messo `design-taste-frontend` (taste-skill 2.5.1, 1631 file,
+  39 MB) in `~/.claude/skills`, `~/.agents/skills` e `~/.openclaw/skills`; la console prende le skill degli agenti dalla
+  libreria, dove non c'era. «Importa nella libreria» non l'avrebbe portata: `Fingerprints.files` si fermava in silenzio
+  al 500° file, e su Windows il `SKILL.md` viene dopo `assets/` e `scripts/` → «The package has no SKILL.md at its root».
+  Il limite dei pacchetti era 1000 file.
+- **Fatto** (`harness/hub`): una cartella da copiare si legge intera o si rifiuta con il motivo (`Fingerprints.whole`:
+  più di `PackagePaths.MAX_FILES` file o file oltre il sesto livello); `PackagePaths.MAX_FILES` da 1000 a 5000;
+  `HubFiles.move` riprova per circa 4,5 s una rinomina che Windows rifiuta perché un altro programma tiene aperto un file
+  appena scritto (misurato: una prova su cinque, risolta in 50 ms; la copia in Codex dava `409`); quando il Hub scrive la
+  copia di una voce nella cartella da cui la voce è stata importata, la provenienza prende l'impronta della copia
+  (`SkillInstallation.sourceReplacedByCopy`) — prima risultava «cambiata nell'app dopo l'importazione» (CRLF → LF).
+  ADR-036 §5 e §6 ritoccati.
+- **Test visti rossi**: `SkillHubApiTest` (import e copia intera di una skill di 1602 file con un blocco `hooks:`; una
+  cartella troppo profonda rifiutata, non tagliata; la copia sopra la sua fonte non è un aggiornamento, una modifica
+  successiva sì), `FingerprintsTest` (4), `HubFilesTest` (una cartella tenuta aperta per 300 ms si sposta lo stesso).
+  Suite Java in una copia del repository (il backend dell'operatore usa `backend/target`): **957** verdi, 0 falliti,
+  4 saltati (i due link simbolici di sempre; `td20…` vuole `.git`, verificato a mano con `git ls-files -ci
+  --exclude-standard`, vuoto; `ExternalAstTest` vuole i `node_modules` della console, non toccata).
+- **Sincronizzazione dal vivo** (console reale, con l'accesso fatto dall'operatore; control plane riavviato con la
+  correzione nella stessa finestra «AICOS control plane :8081»):
+  - `design-taste-frontend` importata nella libreria dalla copia di Claude Code (come `impeccable` l'8/11): 1631 file,
+    solo il `SKILL.md` normalizzato a LF;
+  - copie del Hub in Claude Code, Codex, `~/.agents`, Antigravity, OpenClaw e Verdent, tutte «sincronizzata» con 1631
+    file; le tre di `npx skills` sono nei backup (`~/.aicos/backups/skills/*-design-taste-frontend-20261128-*`). Le
+    conferme «Sovrascrivo…?» il pannello del browser le chiude da sole: per quei tre clic, autorizzati dall'operatore, la
+    conferma della pagina ha risposto OK, poi è stata rimessa;
+  - le altre 13 skill della libreria copiate in Antigravity (13) e Verdent (11 nuove; `find-skills` c'era già). Il
+    `frontend-design` di Verdent è un'altra skill (sua variante dell'agosto scorso) e **non** è stato sovrascritto;
+    OpenCode e Copilot non ricevono copie: leggono già `~/.claude/skills` o `~/.agents/skills`;
+  - assegnata ai sei agenti frontend/UI che hanno `impeccable` (20, 24, 25, 37, 41, 42), dalle «Consigliate per questo
+    agente» che la console stessa proponeva;
+  - il falso aggiornamento «cambiata in Claude Code dopo l'importazione» (il difetto corretto qui sopra, che il backend
+    in esecuzione ancora non ha) è stato applicato una volta: stesso contenuto, la libreria ha il suo backup.
+- **Restano dell'operatore**, già presenti prima: gli aggiornamenti di `emil-design-eng` (skills.sh) e `find-skills`
+  (sovrascriverebbe modifiche della libreria).
+- **Non verificato**: la correzione della provenienza gira nel backend solo dal prossimo avvio; che `npx skills update`
+  accetti le cartelle ora scritte dal Hub (stesso contenuto, `SKILL.md` in LF, più `.aicos-hub.json`).
+- **Debito**: nessuno aperto. Prossimo id libero **TD-101**.
+
 ## ▶▶▶▶▶▶▶▶▶▶▶▶▶▶▶▶▶▶▶▶▶▶ PHASE 37, seguito — La scheda Documenti con esiti e diari a parte — 2026-11-14, integrata in `master` e pushata il 2026-11-14
 
 > **Leggere prima questa sezione.** Sostituisce, dove diverge, tutto ciò che segue. Solo console; nessun ADR nuovo,
