@@ -219,13 +219,15 @@ public class SoftwareService {
     /** The same rule as {@code software_launch_target_check}, answered as a 400 instead of a 500. */
     private static void requireLaunchTarget(SoftwareDefinition d) {
         // PHASE 33 (ADR-040): software_file_args_check, and the placeholders whole.
-        LaunchPlan.fileArgumentsProblem(d.launchKind(), d.executable(), d.fileArgs()).ifPresent(problem -> {
+        LaunchPlan.fileArgumentsProblem(d.launchKind(), d.executable(), d.linuxExecutable(), d.fileArgs()).ifPresent(problem -> {
             throw new RequestValidationException("fileArgs", problem);
         });
         switch (d.launchKind()) {
             case DESKTOP -> {
-                if (blank(d.appId()) && blank(d.executable())) {
-                    throw new RequestValidationException("executable", "a desktop entry needs an appId or an executable");
+                // PHASE 38 (ADR-048): or how it is found on Linux, for a program that exists only there.
+                if (blank(d.appId()) && blank(d.executable()) && blank(d.linuxExecutable()) && blank(d.linuxDesktopId())) {
+                    throw new RequestValidationException("executable",
+                            "a desktop entry needs an appId or an executable (on Linux: a linuxExecutable or a linuxDesktopId)");
                 }
             }
             case CLI -> {

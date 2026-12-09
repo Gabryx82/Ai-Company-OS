@@ -775,6 +775,38 @@ class MigrationStreamTest {
                 .containsExactly("lm-studio", "open-webui");
     }
 
+    /**
+     * V47 (PHASE 38, ADR-048): the shipped programs get their Linux names on a database filled
+     * before them, with the row's version moved; a Windows-only program gets none; a file is
+     * passed to a Linux-only executable too, and still to no program the catalog does not name.
+     */
+    @Test
+    void theShippedProgramsLearnTheirLinuxNames() {
+        String schema = "v47_linux";
+        schemaFlywayUpTo(schema, "46").migrate();
+        for (String key : List.of("vscode-continue", "ollama", "notepad-plus-plus")) {
+            jdbc().update("INSERT INTO " + schema + ".software (key, name, category, role, launch_kind, executable, created_at, "
+                    + "updated_at, version) VALUES (?, ?, 'EDITOR', 'test', 'DESKTOP', 'C:\\app.exe', now(), now(), 3)", key, key);
+        }
+
+        schemaFlyway(schema).migrate();
+
+        Map<String, Object> code = jdbc().queryForMap("SELECT * FROM " + schema + ".software WHERE key = 'vscode-continue'");
+        assertThat(code).containsEntry("linux_executable", "code").containsEntry("linux_desktop_id", "code")
+                .containsEntry("version", 4L);
+        assertThat(jdbc().queryForObject("SELECT linux_executable_args FROM " + schema + ".software WHERE key = 'ollama'",
+                String.class)).isEqualTo("serve");
+        Map<String, Object> notepad = jdbc().queryForMap("SELECT * FROM " + schema + ".software WHERE key = 'notepad-plus-plus'");
+        assertThat(notepad).containsEntry("linux_executable", null).containsEntry("linux_desktop_id", null)
+                .containsEntry("version", 3L);
+
+        jdbc().update("INSERT INTO " + schema + ".software (key, name, category, role, launch_kind, linux_executable, file_args, "
+                + "created_at, updated_at) VALUES ('linux-only', 'L', 'EDITOR', 'test', 'DESKTOP', 'gedit', '{file}', now(), now())");
+        assertThatThrownBy(() -> jdbc().update("INSERT INTO " + schema + ".software (key, name, category, role, launch_kind, "
+                + "file_args, created_at, updated_at) VALUES ('nobody', 'N', 'EDITOR', 'test', 'DESKTOP', '{file}', now(), now())"))
+                .hasMessageContaining("software_file_args_check");
+    }
+
     // --- helpers -----------------------------------------------------------
 
     /**

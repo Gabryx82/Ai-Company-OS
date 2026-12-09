@@ -77,22 +77,26 @@ public record LaunchPlan(List<String> command, Path workingDirectory, boolean fo
         }
         for (String argument : cliArguments) {
             if (UNSAFE_CLI_ARGUMENT.matcher(argument).find()) {
-                throw new SoftwareNotLaunchableException(
-                        "A command-line argument contains a character Windows Terminal would interpret");
+                throw new SoftwareNotLaunchableException(host.linux()
+                        ? "A command-line argument contains a character a terminal could interpret"
+                        : "A command-line argument contains a character Windows Terminal would interpret");
             }
         }
 
         Path workingDirectory = folder != null ? folder : host.home();
 
         if (software.getLaunchKind() == LaunchKind.CLI) {
-            String terminal = host.terminal().map(Path::toString)
-                    .orElseThrow(() -> new SoftwareNotLaunchableException(
-                            "Windows Terminal (wt.exe) is not installed; command-line tools open inside it"));
+            // PHASE 38 (ADR-048): Windows Terminal on Windows, a terminal emulator on Linux.
+            List<String> terminal = host.terminalCommand(workingDirectory)
+                    .orElseThrow(() -> new SoftwareNotLaunchableException(host.linux()
+                            ? "No terminal emulator was found (xdg-terminal-exec, kitty, foot, alacritty, ghostty, "
+                              + "konsole, gnome-terminal, xterm…); command-line tools open inside one"
+                            : "Windows Terminal (wt.exe) is not installed; command-line tools open inside it"));
             if (detection.availability() == Availability.NOT_INSTALLED) {
                 throw new SoftwareNotLaunchableException(
                         "'" + software.getCliCommand() + "' is not installed: " + detection.detail());
             }
-            List<String> command = new ArrayList<>(List.of(terminal, "-d", workingDirectory.toString()));
+            List<String> command = new ArrayList<>(terminal);
             command.addAll(List.of(software.getCliCommand().strip().split("\\s+")));
             command.addAll(cliArguments);
             return new LaunchPlan(List.copyOf(command), workingDirectory, folder != null, null);
@@ -103,13 +107,23 @@ public record LaunchPlan(List<String> command, Path workingDirectory, boolean fo
             List<String> command = new ArrayList<>();
             command.add(detection.executable().toString());
             // Catalog arguments may carry %ENV% placeholders too; they are still the catalog's.
-            software.getExecutableArgs().forEach(argument ->
+            executableArgs(software, host).forEach(argument ->
                     command.add(PathTemplate.expand(argument, environment).orElse(argument)));
             boolean opensFolder = folder != null && software.isOpenFolder();
             if (opensFolder) {
                 command.add(folder.toString());
             }
             return new LaunchPlan(List.copyOf(command), workingDirectory, opensFolder, null);
+        }
+        if (host.linux()) {
+            // PHASE 38 (ADR-048): Linux's Start menu is its application entries, opened by id.
+            if (software.getLinuxDesktopId() != null && detection.availability() != Availability.NOT_INSTALLED) {
+                String gtkLaunch = host.command("gtk-launch").map(Path::toString)
+                        .orElseThrow(() -> new SoftwareNotLaunchableException("'" + software.getKey()
+                                + "' opens through its application entry, and gtk-launch (GTK) is not installed"));
+                return new LaunchPlan(List.of(gtkLaunch, software.getLinuxDesktopId()), workingDirectory, false, null);
+            }
+            throw new SoftwareNotLaunchableException("'" + software.getKey() + "' is not installed on this machine");
         }
         if (software.getAppId() != null && detection.availability() != Availability.NOT_INSTALLED) {
             String explorer = PathTemplate.expand("%SystemRoot%\\explorer.exe", environment)
@@ -140,7 +154,8 @@ public record LaunchPlan(List<String> command, Path workingDirectory, boolean fo
             throw new SoftwareNotLaunchableException(
                     "'" + key + "' does not open files: its catalog entry has no file arguments");
         }
-        fileArgumentsProblem(software.getLaunchKind(), software.getExecutable(), software.getFileArgs())
+        fileArgumentsProblem(software.getLaunchKind(), software.getExecutable(), software.getLinuxExecutable(),
+                software.getFileArgs())
                 .ifPresent(problem -> {
                     throw new SoftwareNotLaunchableException("'" + key + "' cannot open files: " + problem);
                 });
@@ -149,7 +164,9 @@ public record LaunchPlan(List<String> command, Path workingDirectory, boolean fo
                     + "passed to" + (detection.detail() == null ? "" : ": " + detection.detail()));
         }
         if (!passesAFile(detection.executable())) {
-            throw new SoftwareNotLaunchableException("'" + key + "' runs " + detection.executable().getFileName()
+            throw new SoftwareNotLaunchableException(host.linux()
+                    ? "'" + key + "' runs " + detection.executable().getFileName() + ", which may not be executed"
+                    : "'" + key + "' runs " + detection.executable().getFileName()
                     + ": only an .exe receives a file -- a .cmd or .bat would go through cmd.exe, which reads & and % "
                     + "in a file name as commands");
         }
@@ -165,7 +182,7 @@ public record LaunchPlan(List<String> command, Path workingDirectory, boolean fo
         List<String> command = new ArrayList<>();
         command.add(detection.executable().toString());
         // The catalog's own arguments first, as a plain launch has them.
-        software.getExecutableArgs().forEach(argument ->
+        executableArgs(software, host).forEach(argument ->
                 command.add(PathTemplate.expand(argument, host.variables()).orElse(argument)));
         for (String argument : software.getFileArgs()) {
             command.add(switch (argument) {
@@ -228,6 +245,13 @@ public record LaunchPlan(List<String> command, Path workingDirectory, boolean fo
         }
         Path root = folder.toAbsolutePath().normalize();
         String url = link + "?folder=" + encode(root.toString()) + "&q=" + encode(prompt);
+        if (host.linux()) {
+            // PHASE 38 (ADR-048): xdg-open hands the link to the handler the desktop registered for its scheme.
+            String xdgOpen = host.command("xdg-open").map(Path::toString)
+                    .orElseThrow(() -> new SoftwareNotLaunchableException(
+                            "xdg-open (xdg-utils) is not installed: an app's link cannot be handed to it"));
+            return new LaunchPlan(List.of(xdgOpen, url), root, true, null);
+        }
         String explorer = PathTemplate.expand("%SystemRoot%\\explorer.exe", host.variables()).orElse("explorer.exe");
         return new LaunchPlan(List.of(explorer, url), root, true, null);
     }
@@ -251,10 +275,18 @@ public record LaunchPlan(List<String> command, Path workingDirectory, boolean fo
      * once, each a whole argument; no other braces, so that no argument is half a path.
      */
     public static Optional<String> fileArgumentsProblem(LaunchKind kind, String executable, List<String> fileArgs) {
+        return fileArgumentsProblem(kind, executable, null, fileArgs);
+    }
+
+    /** PHASE 38 (V47): the executable may be the Windows one or the Linux one. */
+    public static Optional<String> fileArgumentsProblem(LaunchKind kind, String executable, String linuxExecutable,
+                                                        List<String> fileArgs) {
         if (fileArgs == null || fileArgs.isEmpty()) {
             return Optional.empty();
         }
-        if (kind != LaunchKind.DESKTOP || executable == null || executable.isBlank()) {
+        boolean noExecutable = (executable == null || executable.isBlank())
+                && (linuxExecutable == null || linuxExecutable.isBlank());
+        if (kind != LaunchKind.DESKTOP || noExecutable) {
             return Optional.of("only a desktop entry with an executable opens files");
         }
         int files = 0;
@@ -280,9 +312,38 @@ public record LaunchPlan(List<String> command, Path workingDirectory, boolean fo
         return Optional.empty();
     }
 
-    /** A file goes to an executable Windows starts directly, never to a script cmd.exe would parse. */
+    /** Scripts Windows would run through an interpreter that parses its arguments. */
+    private static final java.util.Set<String> WINDOWS_SCRIPTS = java.util.Set.of(
+            ".cmd", ".bat", ".ps1", ".vbs", ".vbe", ".js", ".jse", ".wsf", ".wsh", ".com");
+
+    /**
+     * A file goes to an executable the system starts directly, never to a script cmd.exe would
+     * parse: on Windows an {@code .exe}. PHASE 38: on Linux -- an absolute path, as Linux detection
+     * gives it -- any file that may be executed; the kernel starts it with the file as one argument,
+     * and no shell reads it.
+     */
     static boolean passesAFile(Path executable) {
-        return executable.getFileName() != null
-                && executable.getFileName().toString().toLowerCase(Locale.ROOT).endsWith(".exe");
+        if (executable.getFileName() == null) {
+            return false;
+        }
+        String name = executable.getFileName().toString().toLowerCase(Locale.ROOT);
+        if (name.endsWith(".exe")) {
+            return true;
+        }
+        int dot = name.lastIndexOf('.');
+        if (dot >= 0 && WINDOWS_SCRIPTS.contains(name.substring(dot))) {
+            return false;
+        }
+        return executable.toString().startsWith("/") && Files.isRegularFile(executable) && Files.isExecutable(executable);
+    }
+
+    /**
+     * PHASE 38 (ADR-048): the arguments of the executable detection resolved -- on Linux the Linux
+     * ones when the entry names a Linux executable; otherwise the catalog's, which is also what an
+     * entry naming the same plain command for both systems ({@code docker}) runs with.
+     */
+    static List<String> executableArgs(Software software, HostEnvironment host) {
+        return host.linux() && software.getLinuxExecutable() != null
+                ? software.getLinuxExecutableArgs() : software.getExecutableArgs();
     }
 }

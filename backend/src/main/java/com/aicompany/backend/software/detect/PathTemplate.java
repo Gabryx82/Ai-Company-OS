@@ -67,13 +67,15 @@ public final class PathTemplate {
     }
 
     private static Optional<Path> resolveWildcards(String expanded) {
-        String normalized = expanded.replace('/', '\\');
-        if (!normalized.contains("*")) {
+        if (!expanded.contains("*")) {
             return Optional.of(Path.of(expanded));
         }
-        String[] segments = normalized.split("\\\\");
+        // PHASE 38 (ADR-048): a Linux path ("/opt/JetBrains/idea-*/bin/idea.sh") is split on its own separator.
+        boolean posix = expanded.startsWith("/");
+        String normalized = posix ? expanded : expanded.replace('/', '\\');
+        String[] segments = normalized.split(posix ? "/" : "\\\\");
         List<Path> candidates = new ArrayList<>();
-        candidates.add(Path.of(segments[0] + "\\"));
+        candidates.add(Path.of(posix ? "/" : segments[0] + "\\"));
         for (int i = 1; i < segments.length; i++) {
             String segment = segments[i];
             if (segment.isEmpty()) {

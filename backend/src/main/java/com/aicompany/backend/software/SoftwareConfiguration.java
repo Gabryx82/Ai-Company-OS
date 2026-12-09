@@ -17,6 +17,9 @@ import java.time.Clock;
  * The host-facing beans of the Software Hub. Tests replace all of them with
  * {@code @Primary} fakes: no test runs PowerShell or starts a process.
  *
+ * <p>PHASE 38 (ADR-048): detection and launch work on Windows and on Linux, each with
+ * its own tools; the host's platform decides which.
+ *
  * <p>{@code aicos.launcher.enabled} (default {@code true}) switches the real
  * launcher off without touching detection -- ADR-019 I6.
  */
@@ -30,7 +33,7 @@ public class SoftwareConfiguration {
 
     @Bean
     SoftwareDetector softwareDetector(HostEnvironment host) {
-        return new HostSoftwareDetector(host.variables(), host.windows(), Clock.systemUTC());
+        return new HostSoftwareDetector(host.variables(), host.platform(), Clock.systemUTC());
     }
 
     @Bean
@@ -41,6 +44,6 @@ public class SoftwareConfiguration {
     @Bean
     SoftwareLauncher softwareLauncher(HostEnvironment host,
                                       @Value("${aicos.launcher.enabled:true}") boolean enabled) {
-        return new ProcessSoftwareLauncher(enabled, host.windows());
+        return new ProcessSoftwareLauncher(enabled, host.platform(), host);
     }
 }

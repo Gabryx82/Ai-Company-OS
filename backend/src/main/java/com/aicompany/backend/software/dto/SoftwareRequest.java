@@ -44,12 +44,19 @@ public record SoftwareRequest(
         // PHASE 33 (ADR-040): the arguments that open one file ({file} once, {folder} at most once,
         // each a whole argument), and the files the program suits: ".java", "pom.xml", "*".
         @Size(max = 6) List<@Size(max = 100) String> fileArgs,
-        @Size(max = 80) List<@Size(max = 40) String> fileTypes) {
+        @Size(max = 80) List<@Size(max = 40) String> fileTypes,
+        // PHASE 38 (ADR-048): the same entry on Linux -- a command on the PATH or an absolute path, its
+        // arguments, and the freedesktop application entry (the file name without ".desktop").
+        @Size(max = 500) String linuxExecutable,
+        @Size(max = 10) List<@Size(max = 300) String> linuxExecutableArgs,
+        @Size(max = 300) @Pattern(regexp = "^([A-Za-z0-9_][A-Za-z0-9_.-]*)?$",
+                message = "must be the name of a .desktop file, without the extension") String linuxDesktopId) {
 
     public SoftwareDefinition definition() {
         return new SoftwareDefinition(name, category, role, purpose, capabilities, projectTypes, launchKind,
                 appId, executable, executableArgs, Boolean.TRUE.equals(openFolder), cliCommand, url, healthUrl,
                 Boolean.TRUE.equals(embeddable), embedNote, Boolean.TRUE.equals(executionTarget), requirements,
-                configuration, iconUrl, incompatibleReason, enabled, fileArgs, fileTypes);
+                configuration, iconUrl, incompatibleReason, enabled, fileArgs, fileTypes, linuxExecutable,
+                linuxExecutableArgs, linuxDesktopId);
     }
 }

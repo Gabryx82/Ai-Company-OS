@@ -13,6 +13,7 @@
   },
   {
     "key": "antigravity", "name": "Antigravity", "category": "AGENTIC_IDE",
+    "linuxExecutable": "antigravity", "linuxDesktopId": "antigravity",
     "role": "Agent manager di Antigravity",
     "purpose": "Gestione e supervisione degli agenti Antigravity.",
     "capabilities": ["agent-manager", "agent-execution"],
@@ -28,6 +29,7 @@
   },
   {
     "key": "intellij-junie", "name": "IntelliJ IDEA + Junie", "category": "AGENTIC_IDE",
+    "linuxExecutable": "idea",
     "role": "IDE Java/Kotlin con agente Junie",
     "purpose": "Sviluppo enterprise Java, Spring, Kotlin; Junie come agente integrato.",
     "capabilities": ["java", "kotlin", "spring", "maven", "gradle", "jpa", "debugging", "refactoring", "agent-execution", "sql"],
@@ -56,6 +58,7 @@
   },
   {
     "key": "vscode-continue", "name": "Visual Studio Code + Continue.dev", "category": "AGENTIC_IDE",
+    "linuxExecutable": "code", "linuxDesktopId": "code",
     "role": "Editor universale con assistente Continue (modelli locali)",
     "purpose": "Editing leggero di qualsiasi stack; Continue.dev collegato ai modelli Ollama locali.",
     "capabilities": ["code-editing", "typescript", "javascript", "python", "react", "markdown", "local-llm", "web", "frontend"],
@@ -71,6 +74,7 @@
   },
   {
     "key": "netbeans", "name": "Apache NetBeans", "category": "IDE",
+    "linuxExecutable": "netbeans", "linuxDesktopId": "netbeans",
     "role": "IDE Java",
     "purpose": "Sviluppo Java SE/EE, servlet, progetti Maven e Ant.",
     "capabilities": ["java", "servlet", "jsp", "maven", "ant", "swing"],
@@ -81,6 +85,7 @@
   },
   {
     "key": "pycharm", "name": "PyCharm", "category": "IDE",
+    "linuxExecutable": "pycharm",
     "role": "IDE Python",
     "purpose": "Sviluppo Python, data science, FastAPI, script e automazioni.",
     "capabilities": ["python", "fastapi", "django", "data", "notebooks", "debugging", "pytest"],
@@ -103,6 +108,7 @@
   },
   {
     "key": "webstorm", "name": "WebStorm", "category": "IDE",
+    "linuxExecutable": "webstorm",
     "role": "IDE web (JavaScript/TypeScript)",
     "purpose": "Frontend e Node.js: React, Vite, TypeScript, test e debugging web.",
     "capabilities": ["typescript", "javascript", "react", "vite", "node", "css", "frontend", "web"],
@@ -123,6 +129,7 @@
   },
   {
     "key": "warp", "name": "Warp", "category": "TERMINAL",
+    "linuxExecutable": "warp-terminal", "linuxDesktopId": "dev.warp.Warp",
     "role": "Terminale con AI",
     "purpose": "Terminale moderno con assistenza AI ai comandi.",
     "capabilities": ["terminal", "shell"],
@@ -172,6 +179,7 @@
   },
   {
     "key": "codex", "name": "ChatGPT / Codex", "category": "AI_CLOUD",
+    "linuxExecutable": "chatgpt", "linuxDesktopId": "chatgpt",
     "role": "Agente di sviluppo OpenAI — execution target",
     "purpose": "Esegue task di sviluppo sul repository con l'abbonamento dell'operatore.",
     "capabilities": ["agent-execution", "code-editing", "code-review", "testing", "refactoring"],
@@ -181,6 +189,7 @@
   },
   {
     "key": "claude-desktop", "name": "Claude", "category": "AI_CLOUD",
+    "linuxExecutable": "claude-desktop", "linuxDesktopId": "com.anthropic.Claude",
     "role": "Assistente Anthropic (desktop)",
     "purpose": "Conversazione, analisi di documenti, revisione di piani.",
     "capabilities": ["chat", "analysis", "writing", "review"],
@@ -233,6 +242,7 @@
   },
   {
     "key": "ollama", "name": "Ollama", "category": "AI_LOCAL",
+    "linuxExecutable": "ollama", "linuxExecutableArgs": ["serve"],
     "role": "Runtime dei modelli locali",
     "purpose": "Serve i modelli locali all'AI Engine e a Open WebUI.",
     "capabilities": ["local-llm", "model-runtime"],
@@ -251,6 +261,7 @@
   },
   {
     "key": "mysql-workbench", "name": "MySQL Workbench", "category": "DATABASE",
+    "linuxExecutable": "mysql-workbench", "linuxDesktopId": "mysql-workbench",
     "role": "Progettazione e amministrazione MySQL",
     "purpose": "Schema, query, modellazione ER sul MySQL Server 8.0 locale (porta 3306).",
     "capabilities": ["mysql", "sql", "database", "er-modeling", "schema"],
@@ -261,6 +272,7 @@
   },
   {
     "key": "postman", "name": "Postman", "category": "API",
+    "linuxExecutable": "postman", "linuxDesktopId": "postman",
     "role": "Test e documentazione di API",
     "purpose": "Chiamate REST, collezioni, test di endpoint.",
     "capabilities": ["rest-client", "api-testing", "http", "api"],
@@ -269,6 +281,7 @@
   },
   {
     "key": "virtualbox", "name": "Oracle VirtualBox", "category": "INFRASTRUCTURE",
+    "linuxExecutable": "virtualbox", "linuxDesktopId": "virtualbox",
     "role": "Virtualizzazione",
     "purpose": "Macchine virtuali per ambienti di test isolati.",
     "capabilities": ["virtualization", "vm", "testing-environment"],
@@ -276,6 +289,7 @@
   },
   {
     "key": "docker-desktop", "name": "Docker Desktop", "category": "INFRASTRUCTURE",
+    "linuxDesktopId": "docker-desktop",
     "role": "Container locali",
     "purpose": "PostgreSQL di AI Company OS e servizi containerizzati dei progetti.",
     "capabilities": ["docker", "containers", "postgresql"],
@@ -284,6 +298,7 @@
   },
   {
     "key": "drawio", "name": "draw.io", "category": "DIAGRAM",
+    "linuxExecutable": "drawio", "linuxDesktopId": "drawio",
     "role": "Diagrammi e progettazione",
     "purpose": "Architetture, flussi, ER, UML.",
     "capabilities": ["diagram", "architecture", "uml", "er-modeling"],
@@ -303,6 +318,7 @@
   },
   {
     "key": "blender", "name": "Blender", "category": "THREE_D",
+    "linuxExecutable": "blender", "linuxDesktopId": "blender",
     "role": "Modellazione e rendering 3D",
     "purpose": "Asset 3D, scene, rendering.",
     "capabilities": ["3d", "modeling", "rendering", "animation"],

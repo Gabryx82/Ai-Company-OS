@@ -79,6 +79,17 @@ public class Software {
     @Column(name = "file_types", nullable = false, length = 1000)
     private String fileTypes = "";
 
+    /** PHASE 38 (ADR-048): a command on the PATH or an absolute path, used when the control plane runs on Linux. */
+    @Column(name = "linux_executable", length = 500)
+    private String linuxExecutable;
+
+    @Column(name = "linux_executable_args", length = 1000)
+    private String linuxExecutableArgs;
+
+    /** The freedesktop application entry, without {@code .desktop}: Linux's Start-menu AppID. */
+    @Column(name = "linux_desktop_id", length = 300)
+    private String linuxDesktopId;
+
     @Column(name = "cli_command", length = 200)
     private String cliCommand;
 
@@ -160,6 +171,10 @@ public class Software {
         this.iconUrl = blankToNull(d.iconUrl());
         this.incompatibleReason = blankToNull(d.incompatibleReason());
         this.enabled = d.enabled() == null || d.enabled();
+        this.linuxExecutable = blankToNull(d.linuxExecutable());
+        this.linuxExecutableArgs = d.linuxExecutableArgs() == null || d.linuxExecutableArgs().isEmpty()
+                ? null : String.join("\n", d.linuxExecutableArgs());
+        this.linuxDesktopId = blankToNull(d.linuxDesktopId());
     }
 
     private static String blankToNull(String value) {
@@ -198,6 +213,11 @@ public class Software {
         return fileArgs == null ? List.of() : Arrays.stream(fileArgs.split("\n")).toList();
     }
     public List<String> getFileTypes() { return Tags.split(fileTypes); }
+    public String getLinuxExecutable() { return linuxExecutable; }
+    public List<String> getLinuxExecutableArgs() {
+        return linuxExecutableArgs == null ? List.of() : Arrays.stream(linuxExecutableArgs.split("\n")).toList();
+    }
+    public String getLinuxDesktopId() { return linuxDesktopId; }
     public String getCliCommand() { return cliCommand; }
     public String getUrl() { return url; }
     public String getHealthUrl() { return healthUrl; }

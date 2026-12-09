@@ -2,6 +2,8 @@ package com.aicompany.backend.software.detect;
 
 import com.aicompany.backend.software.model.LaunchKind;
 import com.aicompany.backend.software.model.Software;
+import com.aicompany.backend.software.service.HostEnvironment;
+import com.aicompany.backend.software.service.HostPlatform;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import tools.jackson.databind.JsonNode;
@@ -55,6 +57,7 @@ public class HostSoftwareDetector implements SoftwareDetector {
     static final Duration START_APPS_TTL = Duration.ofMinutes(10);
 
     private final Map<String, String> environment;
+    private final HostPlatform platform;
     private final boolean windows;
     private final Clock clock;
     private final HttpClient http = HttpClient.newBuilder()
@@ -82,10 +85,16 @@ public class HostSoftwareDetector implements SoftwareDetector {
 
     private final Map<String, Lookup> lookups = new ConcurrentHashMap<>();
 
-    public HostSoftwareDetector(Map<String, String> environment, boolean windows, Clock clock) {
+    public HostSoftwareDetector(Map<String, String> environment, HostPlatform platform, Clock clock) {
         this.environment = Map.copyOf(environment);
-        this.windows = windows;
+        this.platform = platform;
+        this.windows = platform == HostPlatform.WINDOWS;
         this.clock = clock;
+    }
+
+    /** Before PHASE 38: Windows or nothing. */
+    public HostSoftwareDetector(Map<String, String> environment, boolean windows, Clock clock) {
+        this(environment, windows ? HostPlatform.WINDOWS : HostPlatform.OTHER, clock);
     }
 
     @Override
@@ -160,11 +169,15 @@ public class HostSoftwareDetector implements SoftwareDetector {
         }
     }
 
+    /** PHASE 38: on Linux, as on Windows, what is not found is not installed; elsewhere nobody can tell. */
     private Availability notFound() {
-        return windows ? Availability.NOT_INSTALLED : Availability.UNKNOWN;
+        return platform.desktop() ? Availability.NOT_INSTALLED : Availability.UNKNOWN;
     }
 
     private Optional<Detection> detectInstalled(Software software) {
+        if (platform == HostPlatform.LINUX) {
+            return detectOnLinux(software);
+        }
         if (software.getExecutable() != null) {
             // A bare command ("docker") is looked up on the PATH, wherever it was installed.
             String template = software.getExecutable().strip();
@@ -176,6 +189,37 @@ public class HostSoftwareDetector implements SoftwareDetector {
         }
         if (software.getAppId() != null && startApps().contains(software.getAppId().toLowerCase(Locale.ROOT))) {
             return Optional.of(Detection.of(Availability.INSTALLED, "Start menu: " + software.getAppId()));
+        }
+        return Optional.empty();
+    }
+
+    /**
+     * PHASE 38 (ADR-048): an entry on Linux -- its Linux executable (a command on the PATH, or
+     * a path with {@code %NAME%} placeholders), then its freedesktop application entry, Linux's
+     * Start menu. An entry that says nothing for Linux and names a plain command for Windows
+     * ({@code docker}, {@code openclaw}) is that command here too; a Windows path never is.
+     */
+    private Optional<Detection> detectOnLinux(Software software) {
+        String linux = software.getLinuxExecutable();
+        if (linux != null) {
+            String template = linux.strip();
+            Optional<Path> executable = isBareCommand(template) ? located("path:" + template, () -> onPath(template))
+                    : located("file:" + template, () -> PathTemplate.resolveFile(template, environment)
+                            .filter(Files::isExecutable));
+            if (executable.isPresent()) {
+                return Optional.of(new Detection(Availability.INSTALLED, null, executable.get()));
+            }
+        }
+        String desktopId = software.getLinuxDesktopId();
+        if (desktopId != null && located("desktop:" + desktopId, () -> DesktopEntries.find(desktopId, environment)
+                .filter(entry -> entry.application(command -> onPath(command).isPresent()))
+                .map(DesktopEntries.Entry::file)).isPresent()) {
+            return Optional.of(Detection.of(Availability.INSTALLED, "Application entry: " + desktopId + ".desktop"));
+        }
+        String windowsCommand = software.getExecutable() == null ? null : software.getExecutable().strip();
+        if (linux == null && windowsCommand != null && isBareCommand(windowsCommand)) {
+            return located("path:" + windowsCommand, () -> onPath(windowsCommand))
+                    .map(path -> new Detection(Availability.INSTALLED, null, path));
         }
         return Optional.empty();
     }
@@ -214,6 +258,10 @@ public class HostSoftwareDetector implements SoftwareDetector {
     Optional<Path> onPath(String command) {
         if (command.contains("\\") || command.contains("/")) {
             return PathTemplate.resolveFile(command, environment);
+        }
+        if (platform == HostPlatform.LINUX) {
+            // PHASE 38: a command runs only if it may be executed -- a plain file on the PATH is not one.
+            return HostEnvironment.findOnPath(command, environment, platform);
         }
         String path = lookup("PATH");
         if (path == null) {

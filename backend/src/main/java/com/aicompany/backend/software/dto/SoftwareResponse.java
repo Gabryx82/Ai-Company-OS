@@ -6,6 +6,7 @@ import com.aicompany.backend.software.launch.LaunchPlan;
 import com.aicompany.backend.software.model.LaunchKind;
 import com.aicompany.backend.software.model.Software;
 import com.aicompany.backend.software.model.SoftwareCategory;
+import com.aicompany.backend.software.service.HostPlatform;
 import com.aicompany.backend.software.service.SoftwareDeletionService;
 
 import java.time.Instant;
@@ -54,13 +55,19 @@ public record SoftwareResponse(
         // installed, with the executable detection resolved (a Start-menu AppID takes no file).
         List<String> fileArgs,
         List<String> fileTypes,
-        boolean opensFiles) {
+        boolean opensFiles,
+        // PHASE 38 (ADR-048): the same entry on Linux.
+        @Nullable String linuxExecutable,
+        List<String> linuxExecutableArgs,
+        @Nullable String linuxDesktopId) {
 
     public static SoftwareResponse from(Software s, Detection d) {
         boolean launchable = s.isEnabled() && switch (s.getLaunchKind()) {
             case WEB -> false;
             case LOCAL_SERVICE -> d.availability() == Availability.STOPPED
-                    && (d.executable() != null || s.getAppId() != null);
+                    && (d.executable() != null || s.getAppId() != null
+                        // PHASE 38 (ADR-048): on Linux an application entry opens it too.
+                        || (HostPlatform.current() == HostPlatform.LINUX && s.getLinuxDesktopId() != null));
             case DESKTOP, CLI -> d.availability() == Availability.INSTALLED;
         };
         return new SoftwareResponse(s.getId(), s.getKey(), s.getName(), s.getCategory(), s.getRole(),
@@ -71,6 +78,7 @@ public record SoftwareResponse(
                 d.availability(), d.detail(), d.executable() == null ? null : d.executable().toString(),
                 launchable, s.getVersion(), s.getCreatedAt(), s.getUpdatedAt(),
                 SoftwareDeletionService.shipped(s.getKey()), s.getFileArgs(), s.getFileTypes(),
-                launchable && LaunchPlan.takesAFile(s, d));
+                launchable && LaunchPlan.takesAFile(s, d), s.getLinuxExecutable(), s.getLinuxExecutableArgs(),
+                s.getLinuxDesktopId());
     }
 }
