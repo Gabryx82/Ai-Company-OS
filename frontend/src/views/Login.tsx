@@ -49,7 +49,7 @@ export function Login({ onSignIn }: { onSignIn: (session: Session) => void }) {
         <Field label="Utente">
           <input value={username} onChange={(e) => setUsername(e.target.value)} required autoFocus autoComplete="username" />
         </Field>
-        <Field label="Password" hint="Al primo avvio trovi l'account admin e la sua password nella cartella %USERPROFILE%\.aicos.">
+        <Field label="Password" hint="Al primo avvio trovi l'account admin e la sua password nella cartella .aicos della tua home (%USERPROFILE%\.aicos su Windows, ~/.aicos su Linux).">
           <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required
                  autoComplete="current-password" />
         </Field>

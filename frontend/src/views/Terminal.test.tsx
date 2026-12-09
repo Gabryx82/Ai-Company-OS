@@ -30,7 +30,7 @@ function latest(shell: string): Stub {
   return [...stubs].reverse().find((s) => s.shell === shell)!;
 }
 
-function renderTerminal(sessions: unknown[] = []) {
+function renderTerminal(sessions: unknown[] = [], routes: Parameters<typeof fakeFetch>[0] = {}) {
   const onRunning = vi.fn();
   const { fetcher, calls } = fakeFetch({
     "GET /api/software": () => ({ body: [] }),
@@ -42,6 +42,7 @@ function renderTerminal(sessions: unknown[] = []) {
     "GET /api/terminal/sessions": () => ({ body: sessions }),
     "DELETE /api/terminal/sessions/s-other": () => ({ status: 204 }),
     "DELETE /api/terminal/sessions/s-ps": () => ({ status: 204 }),
+    ...routes,
   });
   const session: Session = { baseUrl: "http://localhost:8081", token: "aicos_s_abc", user: ADMIN };
   render(
@@ -70,6 +71,18 @@ describe("the console's terminal (ADR-029 §5)", () => {
     expect(onRunning).toHaveBeenLastCalledWith(0);
     expect(storedTerminals()).toEqual([]);
     expect(screen.getByText("new powershell")).toBeTruthy();
+  });
+
+  it("on a Linux host offers the login shell and names the host's own terminal (ADR-048)", async () => {
+    renderTerminal([], {
+      "GET /api/host": () => ({ body: { platform: "LINUX", terminal: "Alacritty", trash: "Cestino", fileManager: "file manager" } }),
+      "GET /api/terminal/shells": () => ({ body: [{ key: "shell", name: "Shell (bash)", available: true, detail: "/bin/bash" }] }),
+    });
+
+    expect(await screen.findByText("Oppure in Alacritty")).toBeTruthy();
+    expect(screen.queryByText(/Windows Terminal/)).toBeNull();
+    fireEvent.click(await screen.findByRole("button", { name: /Shell \(bash\)/ }));
+    await screen.findByText("new shell");
   });
 
   it("after a reload shows again the shells this tab had", async () => {

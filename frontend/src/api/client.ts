@@ -17,7 +17,7 @@ import type {
   Software, Suggestion, Task, TaskCreate, TaskStatus, TaskUpdate, Transition, UsageWindow, WorkspaceDocument, MeasuresReport,
   WorkspaceDocuments, Me, Role, SecurityEventInfo, UserInfo, AgentConfiguration, AgentConfigurationWrite, Binding,
   ExecutionTarget, LibraryInfo, LibrarySync, ResourceFile, TasksPolicy, DeletionPreview, SubAgentsPolicy, CatalogRetirement,
-  InProgressPolicy, PlannedAgent, EcosystemServiceInfo, TerminalShell, TerminalTicket, TerminalSession, CodeGraph, CostSummary,
+  InProgressPolicy, PlannedAgent, EcosystemServiceInfo, HostInfo, TerminalShell, TerminalTicket, TerminalSession, CodeGraph, CostSummary,
   AiAction, BlueprintActionOutcome, BlueprintAiAction, BlueprintBlockDetail, BlueprintBlockWrite, BlueprintCanvasLayout, BlueprintGraph, BlueprintPoint,
   BlueprintProposal, BlueprintProposalWrite, BlueprintRelation, BlueprintRelationWrite, BlueprintScanReport, BlueprintSnippet,
   BlueprintVocabulary, HubInstalled, HubFoundDetail, HubSyncReport, HubSyncEvent, HubMarketplace, HubSearchResults,
@@ -441,12 +441,12 @@ export class ControlPlane {
     return this.plain("GET", `/api/projects/${id}/browse/deletion?path=${encodeURIComponent(path)}`);
   }
 
-  /** To the Windows Recycle Bin: nothing is destroyed. */
+  /** To the desktop's trash -- the Windows Recycle Bin, or the freedesktop Trash on Linux: nothing is destroyed. */
   async recycleEntry(id: number, path: string): Promise<void> {
     await this.request("DELETE", `/api/projects/${id}/browse?path=${encodeURIComponent(path)}`);
   }
 
-  /** An Explorer window on the item; an empty path is the project folder. */
+  /** The file manager on the item (Explorer on Windows); an empty path is the project folder. */
   async revealEntry(id: number, path: string): Promise<void> {
     await this.request("POST", `/api/projects/${id}/browse/reveal`, { body: { path } });
   }
@@ -633,7 +633,7 @@ export class ControlPlane {
     return this.plain("POST", "/api/openclaw/control-ui");
   }
 
-  /** `openclaw tui` on one session, in Windows Terminal. */
+  /** `openclaw tui` on one session, in the host's terminal (Windows Terminal on Windows). */
   openOpenClawTerminal(sessionKey: string): Promise<OpenClawTerminal> {
     return this.plain("POST", "/api/openclaw/terminal", { body: { sessionKey } });
   }
@@ -971,6 +971,11 @@ export class ControlPlane {
   }
 
   // --- the integrated terminal (ADR-029) ---------------------------------------
+
+  /** PHASE 38 (ADR-048): Windows or Linux, and what this machine calls its terminal, trash and file manager. */
+  host(): Promise<HostInfo> {
+    return this.plain("GET", "/api/host");
+  }
 
   terminalShells(): Promise<TerminalShell[]> {
     return this.plain("GET", "/api/terminal/shells");

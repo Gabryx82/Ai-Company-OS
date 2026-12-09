@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useApi, useIsAdmin } from "../context";
+import { terminalName, useHost } from "../host";
 import type { OpenClawAgent, OpenClawMessage, OpenClawOverview, OpenClawSession } from "../api/types";
 import { ProblemNote } from "../components/ui";
 import { Icon } from "../components/icons";
@@ -39,6 +40,7 @@ function sessionName(session: OpenClawSession): string {
  */
 export function OpenClaw({ navigate }: { navigate: (page: string, detail?: string) => void }) {
   const api = useApi();
+  const host = useHost();
   const isAdmin = useIsAdmin();
   const [overview, setOverview] = useState<OpenClawOverview | null>(null);
   const [messages, setMessages] = useState<OpenClawMessage[]>([]);
@@ -98,7 +100,7 @@ export function OpenClaw({ navigate }: { navigate: (page: string, detail?: strin
   const openTerminal = (sessionKey: string) => {
     setProblem(null);
     api.openOpenClawTerminal(sessionKey)
-      .then(() => setNotice("Sessione aperta in Windows Terminal con «openclaw tui»."))
+      .then(() => setNotice(`Sessione aperta in ${terminalName(host)} con «openclaw tui».`))
       .catch(setProblem);
   };
   const openControlUi = () => {

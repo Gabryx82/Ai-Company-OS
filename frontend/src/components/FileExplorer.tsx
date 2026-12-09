@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import { useApi } from "../context";
+import { fromFileManager, inFileManager, useHost } from "../host";
 import type { Project, ProjectDirectoryListing, ProjectFileEntry, ProjectFileView, Software } from "../api/types";
 import { AppIcon } from "./AppIcon";
 import { ContextMenu, type MenuEntry } from "./ContextMenu";
@@ -54,7 +55,7 @@ function under(path: string, folder: string): boolean {
   return path === folder || path.startsWith(`${folder}/`);
 }
 
-/** The path as Windows writes it, under the project's folder. */
+/** The path as the host writes it (backslashes on Windows), under the project's folder. */
 function absolute(root: string, relative: string): string {
   const separator = root.includes("\\") ? "\\" : "/";
   const base = root.endsWith(separator) ? root.slice(0, -1) : root;
@@ -132,6 +133,7 @@ export function FileExplorer({ projectHint, opened, onOpen, onClose, onOpenedCha
   onOpenedChange?: (file: OpenedFile | null) => void;
 }) {
   const api = useApi();
+  const host = useHost();
   const [projects, setProjects] = useState<Project[] | null>(null);
   const [problem, setProblem] = useState<unknown>(null);
   const [chosen, setChosen] = useState<number | null>(null);
@@ -252,7 +254,7 @@ export function FileExplorer({ projectHint, opened, onOpen, onClose, onOpenedCha
 
   const reveal = (path: string) => {
     if (projectId === null) return;
-    api.revealEntry(projectId, path).then(() => say("Aperto in Esplora risorse")).catch(setActionProblem);
+    api.revealEntry(projectId, path).then(() => say(`Aperto ${inFileManager(host)}`)).catch(setActionProblem);
   };
 
   const startCreate = (parent: string, kind: Creating["kind"]) => {
@@ -321,7 +323,7 @@ export function FileExplorer({ projectHint, opened, onOpen, onClose, onOpenedCha
     }
 
     const paths: MenuEntry[] = [
-      { key: "reveal", label: "Mostra in Esplora risorse", icon: "folder", onSelect: () => reveal(entry?.path ?? "") },
+      { key: "reveal", label: `Mostra ${inFileManager(host)}`, icon: "folder", onSelect: () => reveal(entry?.path ?? "") },
       { key: "copy", label: "Copia percorso", icon: "copy", onSelect: () => copy(absolute(root, entry?.path ?? ""), "Percorso") },
     ];
     if (entry) {
@@ -337,7 +339,7 @@ export function FileExplorer({ projectHint, opened, onOpen, onClose, onOpenedCha
 
     if (!entry) return [...creation, { separator: "paths" }, ...paths];
 
-    const link = entry.kind === "LINK" ? "È un collegamento: si gestisce da Esplora risorse" : undefined;
+    const link = entry.kind === "LINK" ? `È un collegamento: si gestisce ${fromFileManager(host)}` : undefined;
     const changes: MenuEntry[] = [
       { key: "rename", label: "Rinomina…", icon: "pencil", aside: "F2", disabled: archived || !!link, title: locked ?? link,
         onSelect: () => { setCreating(null); setRenaming(entry.path); } },
@@ -508,7 +510,7 @@ export function FileExplorer({ projectHint, opened, onOpen, onClose, onOpenedCha
       )}
       {recycling && projectId !== null && (
         <ConfirmDeletion title="Sposta nel Cestino" subject={recycling.name} confirmLabel="Sposta nel Cestino" deletesTitle="Va nel Cestino"
-                         intro={<>Stai per spostare <strong>«{recycling.path}»</strong> nel Cestino di Windows.
+                         intro={<>Stai per spostare <strong>«{recycling.path}»</strong> nel {host.trash}.
                            Si ripristina da lì.</>}
                          loadPreview={previewRecycle}
                          onClose={() => setRecycling(null)}

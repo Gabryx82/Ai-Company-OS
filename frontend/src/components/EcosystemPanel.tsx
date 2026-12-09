@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { useApi, useIsAdmin } from "../context";
+import { useHost } from "../host";
 import type { EcosystemServiceInfo } from "../api/types";
 import { Field, Modal, ProblemNote, when } from "./ui";
 import { Icon } from "./icons";
@@ -95,6 +96,8 @@ function ConfigureService({ service, onClose, onSaved }: {
   service: EcosystemServiceInfo; onClose: () => void; onSaved: () => void;
 }) {
   const api = useApi();
+  // PHASE 38 (ADR-048): on Linux the service is started by its Linux command; the Windows one stays as it is.
+  const linux = useHost().platform === "LINUX";
   const [autostart, setAutostart] = useState(service.autostart);
   const [position, setPosition] = useState(service.position);
   const [timeout, setTimeoutSeconds] = useState(service.timeoutSeconds);
@@ -105,12 +108,13 @@ function ConfigureService({ service, onClose, onSaved }: {
 
   useEffect(() => {
     api.softwareEntry(service.key).then((entry) => {
-      const s = entry.body as unknown as { executable: string | null; executableArgs: string[]; healthUrl: string | null };
-      setExecutable(s.executable ?? "");
-      setArgs((s.executableArgs ?? []).join("\n"));
+      const s = entry.body as unknown as { executable: string | null; executableArgs: string[]; healthUrl: string | null;
+        linuxExecutable: string | null; linuxExecutableArgs: string[] };
+      setExecutable((linux ? s.linuxExecutable : s.executable) ?? "");
+      setArgs(((linux ? s.linuxExecutableArgs : s.executableArgs) ?? []).join("\n"));
       setHealthUrl(s.healthUrl ?? "");
     }).catch(setProblem);
-  }, [api, service.key]);
+  }, [api, service.key, linux]);
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -119,9 +123,11 @@ function ConfigureService({ service, onClose, onSaved }: {
       await api.configureEcosystemService(service.key, service.version, { autostart, position, timeoutSeconds: timeout });
       const entry = await api.softwareEntry(service.key);
       const current = entry.body as unknown as Record<string, unknown>;
+      const lines = args.split("\n").map((a) => a.trim()).filter((a) => a.length > 0);
       await api.updateSoftware(service.key, entry.etag, {
-        ...current, executable: executable || null,
-        executableArgs: args.split("\n").map((a) => a.trim()).filter((a) => a.length > 0),
+        ...current,
+        ...(linux ? { linuxExecutable: executable || null, linuxExecutableArgs: lines }
+          : { executable: executable || null, executableArgs: lines }),
         healthUrl: healthUrl || null,
       });
       onSaved();
@@ -139,7 +145,9 @@ function ConfigureService({ service, onClose, onSaved }: {
           <Field label="Ordine" hint="Prima i servizi da cui dipendono gli altri (es. Ollama)."><input type="number" value={position} onChange={(e) => setPosition(Number(e.target.value))} /></Field>
           <Field label="Attesa massima (s)" hint="Da 5 a 600."><input type="number" value={timeout} min={5} max={600} onChange={(e) => setTimeoutSeconds(Number(e.target.value))} /></Field>
         </div>
-        <Field label="Eseguibile" hint="Accetta variabili d'ambiente, es. %USERPROFILE%\\3D Omniverse\\start.ps1 tramite powershell.exe.">
+        <Field label={linux ? "Comando su Linux" : "Eseguibile"} hint={linux
+          ? "Un comando sul PATH (es. ollama) o un percorso; accetta variabili d'ambiente, es. %HOME%/servizi/avvia.sh. Vuoto: si usa quello di Windows se è un comando semplice."
+          : "Accetta variabili d'ambiente, es. %USERPROFILE%\\3D Omniverse\\start.ps1 tramite powershell.exe."}>
           <input value={executable ?? ""} onChange={(e) => setExecutable(e.target.value)} disabled={executable === null} /></Field>
         <Field label="Argomenti" hint="Uno per riga. Nessuna shell: ogni riga è un argomento.">
           <textarea className="mono" value={args} onChange={(e) => setArgs(e.target.value)} style={{ minHeight: 90, fontSize: 12 }} /></Field>

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useApi, useIsAdmin } from "../context";
+import { useHost } from "../host";
 import type { Availability, Project, Software, SoftwareCategory } from "../api/types";
 import { ProblemNote } from "../components/ui";
 import { AppIcon } from "../components/AppIcon";
@@ -49,6 +50,7 @@ export function useLauncher() {
 
 export function SoftwareHub({ selected, navigate }: { selected: string | null; navigate: (page: string, detail?: string) => void }) {
   const api = useApi();
+  const linux = useHost().platform === "LINUX";
   const [all, setAll] = useState<Software[] | null>(null);
   const [projects, setProjects] = useState<Project[]>([]);
   const [category, setCategory] = useState<SoftwareCategory | "ALL" | "TARGETS">("ALL");
@@ -164,7 +166,8 @@ export function SoftwareHub({ selected, navigate }: { selected: string | null; n
                 <dt>Categoria</dt><dd>{CATEGORY_LABEL[current.category]}</dd>
                 <dt>Apertura</dt><dd>{current.launchKind}{current.openFolder ? " · apre la cartella del progetto" : ""}</dd>
                 {current.resolvedExecutable && <><dt>Eseguibile</dt><dd className="mono">{current.resolvedExecutable}</dd></>}
-                {current.appId && <><dt>AppID</dt><dd className="mono">{current.appId}</dd></>}
+                {current.appId && !linux && <><dt>AppID</dt><dd className="mono">{current.appId}</dd></>}
+                {linux && current.linuxDesktopId && <><dt>Voce applicazione</dt><dd className="mono">{current.linuxDesktopId}.desktop</dd></>}
                 {current.cliCommand && <><dt>Comando</dt><dd className="mono">{current.cliCommand}</dd></>}
                 {current.url && <><dt>URL</dt><dd className="mono">{current.url}</dd></>}
                 {current.requirements && <><dt>Requisiti</dt><dd>{current.requirements}</dd></>}

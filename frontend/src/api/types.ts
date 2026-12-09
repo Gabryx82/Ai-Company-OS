@@ -300,6 +300,9 @@ export interface EcosystemServiceInfo {
 
 // --- PHASE 22: the integrated terminal (ADR-029) --------------------------------------
 
+/** PHASE 38 (ADR-048): the machine the control plane runs on, with the names of its terminal, trash and file manager. */
+export type HostInfo = S["HostResponse"];
+
 export interface TerminalShell { key: string; name: string; available: boolean; detail: string | null }
 export interface TerminalTicket { ticket: string; shell: string; directory: string; command: string[]; expiresAt: string }
 /** A running shell of mine (ADR-029 §5): shown on a socket, or detached since `detachedAt`. */

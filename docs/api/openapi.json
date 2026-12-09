@@ -3403,6 +3403,25 @@
         "required" : [ "delivery", "folder", "fullPrompt", "handoff", "notOpened", "openUrl", "prompt", "promptToClipboard", "task", "written" ],
         "type" : "object"
       },
+      "HostResponse" : {
+        "properties" : {
+          "fileManager" : {
+            "type" : "string"
+          },
+          "platform" : {
+            "enum" : [ "WINDOWS", "LINUX", "OTHER" ],
+            "type" : "string"
+          },
+          "terminal" : {
+            "type" : [ "string", "null" ]
+          },
+          "trash" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "fileManager", "platform", "terminal", "trash" ],
+        "type" : "object"
+      },
       "Hotspot" : {
         "properties" : {
           "id" : {
@@ -6850,6 +6869,27 @@
             "enum" : [ "DESKTOP", "CLI", "WEB", "LOCAL_SERVICE" ],
             "type" : "string"
           },
+          "linuxDesktopId" : {
+            "maxLength" : 300,
+            "minLength" : 0,
+            "pattern" : "^([A-Za-z0-9_][A-Za-z0-9_.-]*)?$",
+            "type" : "string"
+          },
+          "linuxExecutable" : {
+            "maxLength" : 500,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "linuxExecutableArgs" : {
+            "items" : {
+              "maxLength" : 300,
+              "minLength" : 0,
+              "type" : "string"
+            },
+            "maxItems" : 10,
+            "minItems" : 0,
+            "type" : "array"
+          },
           "name" : {
             "maxLength" : 120,
             "minLength" : 0,
@@ -6984,6 +7024,18 @@
           "launchable" : {
             "type" : "boolean"
           },
+          "linuxDesktopId" : {
+            "type" : [ "string", "null" ]
+          },
+          "linuxExecutable" : {
+            "type" : [ "string", "null" ]
+          },
+          "linuxExecutableArgs" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          },
           "name" : {
             "type" : "string"
           },
@@ -7023,7 +7075,7 @@
             "type" : "integer"
           }
         },
-        "required" : [ "appId", "availability", "availabilityDetail", "capabilities", "catalog", "category", "cliCommand", "configuration", "createdAt", "embedNote", "embeddable", "enabled", "executable", "executableArgs", "executionTarget", "fileArgs", "fileTypes", "healthUrl", "iconUrl", "id", "incompatibleReason", "key", "launchKind", "launchable", "name", "openFolder", "opensFiles", "projectTypes", "purpose", "requirements", "resolvedExecutable", "role", "updatedAt", "url", "version" ],
+        "required" : [ "appId", "availability", "availabilityDetail", "capabilities", "catalog", "category", "cliCommand", "configuration", "createdAt", "embedNote", "embeddable", "enabled", "executable", "executableArgs", "executionTarget", "fileArgs", "fileTypes", "healthUrl", "iconUrl", "id", "incompatibleReason", "key", "launchKind", "launchable", "linuxDesktopId", "linuxExecutable", "linuxExecutableArgs", "name", "openFolder", "opensFiles", "projectTypes", "purpose", "requirements", "resolvedExecutable", "role", "updatedAt", "url", "version" ],
         "type" : "object"
       },
       "SourceLinked" : {
@@ -10001,6 +10053,24 @@
           }
         },
         "tags" : [ "orchestrator-controller" ]
+      }
+    },
+    "/api/host" : {
+      "get" : {
+        "operationId" : "host",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/HostResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "host-controller" ]
       }
     },
     "/api/journal" : {

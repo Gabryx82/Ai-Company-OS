@@ -1,5 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import { useApi, useIsAdmin } from "../context";
+import { terminalName, useHost } from "../host";
 import type { Project, Software, TerminalSession, TerminalShell } from "../api/types";
 // xterm.js is loaded only when a terminal is opened: it stays out of the console's main bundle.
 const TerminalTab = lazy(() => import("../components/TerminalTab").then((m) => ({ default: m.TerminalTab })));
@@ -20,9 +21,10 @@ interface Tab {
 }
 
 /**
- * The terminal tab: PowerShell, Claude Code or OpenCode, in a project folder --
+ * The terminal tab: PowerShell (the login shell on Linux), Claude Code or OpenCode, in a project folder --
  * inside the page (PHASE 22, ADR-029: a pseudo-terminal streamed over a
- * WebSocket, admins only), or in Windows Terminal, one click away.
+ * WebSocket, admins only), or in Windows Terminal -- on Linux the host's own terminal (ADR-048) --
+ * one click away.
  *
  * The shells live on the server (§5). The console keeps this view mounted once
  * visited (hidden on the other pages), so they stay shown while the operator
@@ -34,6 +36,7 @@ interface Tab {
  */
 export function Terminal({ visible = true, onRunning }: { visible?: boolean; onRunning?: (count: number) => void }) {
   const api = useApi();
+  const host = useHost();
   const [clis, setClis] = useState<Software[] | null>(null);
   const [projects, setProjects] = useState<Project[]>([]);
   const [projectId, setProjectId] = useState<number | "">("");
@@ -124,7 +127,7 @@ export function Terminal({ visible = true, onRunning }: { visible?: boolean; onR
       <div className="page-head">
         <div>
           <h1>Terminale</h1>
-          <p>Scegli una shell o un agente da riga di comando: si apre in Windows Terminal, già nella cartella del progetto.</p>
+          <p>Scegli una shell o un agente da riga di comando: si apre in {terminalName(host)}, già nella cartella del progetto.</p>
         </div>
         {projects.length > 0 && (
           <select style={{ width: "auto" }} value={projectId} aria-label="Progetto"
@@ -183,9 +186,9 @@ export function Terminal({ visible = true, onRunning }: { visible?: boolean; onR
           ) : <div className="muted" style={{ fontSize: 12.5 }}>Apri una shell: parte nella cartella del progetto scelto qui sopra, o nella tua cartella home. Resta attiva mentre usi le altre schede e anche se ricarichi la pagina.</div>}
         </div>
       ) : (
-        <div className="notice">Il terminale dentro la console è riservato agli admin: è un processo sulla tua macchina. Puoi aprire il terminale di Windows qui sotto.</div>
+        <div className="notice">Il terminale dentro la console è riservato agli admin: è un processo sulla tua macchina. Puoi aprire {host.platform === "LINUX" ? "un terminale esterno" : "il terminale di Windows"} qui sotto.</div>
       )}
-      <div className="section-title">Oppure in Windows Terminal</div>
+      <div className="section-title">Oppure in {terminalName(host)}</div>
       <div className="grid grid-4">
         {clis?.map((s) => (
           <div key={s.key} className="card card-body stack" style={{ justifyItems: "start" }}>

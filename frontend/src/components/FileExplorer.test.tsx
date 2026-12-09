@@ -301,6 +301,25 @@ describe("the context menu of the explorer (ADR-040)", () => {
     expect(calls.find((c) => c.path === "/api/projects/3/browse/reveal")!.body).toEqual({ path: "README.md" });
   });
 
+  it("on a Linux host names the file manager and the trash as that desktop does (ADR-048)", async () => {
+    withApi({ ...browse,
+      "GET /api/host": () => ({ body: { platform: "LINUX", terminal: "Alacritty", trash: "Cestino", fileManager: "file manager" } }),
+      "POST /api/projects/3/browse/reveal": () => ({ status: 204 }),
+      "GET /api/projects/3/browse/deletion": () => ({ body: { kind: "FILE", subjects: [{ id: "README.md", name: "README.md" }],
+        deletes: ["Il file «README.md» va nel Cestino."], detaches: [], keeps: [], files: [], blockers: [], allowed: true } }),
+    }, explorer());
+
+    let menu = await rightClick(/README\.md/);
+    fireEvent.click(await within(menu).findByRole("menuitem", { name: /Mostra nel file manager/ }));
+    await screen.findByText("Aperto nel file manager");
+
+    menu = await rightClick(/README\.md/);
+    fireEvent.click(within(menu).getByRole("menuitem", { name: /Sposta nel Cestino/ }));
+    const dialog = await screen.findByRole("dialog", { name: "Sposta nel Cestino" });
+    expect(dialog.textContent).toContain("«README.md» nel Cestino.");
+    expect(dialog.textContent).not.toContain("Windows");
+  });
+
   it("renames in place, and the file in the viewer follows its new name", async () => {
     const onOpenedChange = vi.fn();
     const calls = withApi({ ...browse,

@@ -948,6 +948,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/host": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["host"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/journal": {
         parameters: {
             query?: never;
@@ -4270,6 +4286,13 @@ export interface components {
             task: components["schemas"]["TaskResponse"];
             written: string[];
         };
+        HostResponse: {
+            fileManager: string;
+            /** @enum {string} */
+            platform: "WINDOWS" | "LINUX" | "OTHER";
+            terminal: string | null;
+            trash: string;
+        };
         Hotspot: {
             id: string;
             /** Format: int32 */
@@ -5449,6 +5472,9 @@ export interface components {
             key?: string;
             /** @enum {string} */
             launchKind: "DESKTOP" | "CLI" | "WEB" | "LOCAL_SERVICE";
+            linuxDesktopId?: string;
+            linuxExecutable?: string;
+            linuxExecutableArgs?: string[];
             name: string;
             openFolder?: boolean;
             projectTypes?: string[];
@@ -5487,6 +5513,9 @@ export interface components {
             /** @enum {string} */
             launchKind: "DESKTOP" | "CLI" | "WEB" | "LOCAL_SERVICE";
             launchable: boolean;
+            linuxDesktopId: string | null;
+            linuxExecutable: string | null;
+            linuxExecutableArgs: string[];
             name: string;
             openFolder: boolean;
             opensFiles: boolean;
@@ -7481,6 +7510,26 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["OpenCodeSession"];
+                };
+            };
+        };
+    };
+    host: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["HostResponse"];
                 };
             };
         };
