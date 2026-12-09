@@ -44,7 +44,7 @@ terza chiedeva un `FINAL_HANDOFF` aggiornato, e TASK-011 lo ha scritto.
 **Il charter §8 è stato rispettato**: l'agente si è fermato e ha preparato l'handoff; il merge è
 stato autorizzato esplicitamente da un umano e solo allora eseguito.
 
-## ▶▶▶▶▶▶▶▶▶▶▶▶▶▶▶▶▶▶▶▶▶▶▶▶ PHASE 38 — Il control plane su Linux: le funzioni del desktop accanto a quelle di Windows — 2026-12-09, sul branch `autonomous/phase-38-linux-host`, in attesa della review umana
+## ▶▶▶▶▶▶▶▶▶▶▶▶▶▶▶▶▶▶▶▶▶▶▶▶ PHASE 38 — Il control plane su Linux: le funzioni del desktop accanto a quelle di Windows — 2026-12-09, integrata in `master` e pushata il 2026-12-09
 
 > **Leggere prima questa sezione.** Sostituisce, dove diverge, tutto ciò che segue. Control plane, console, catalogo
 > (V47, additiva), contratto API additivo (`GET /api/host`, tre campi opzionali del software), ADR-048. AI Engine non
@@ -53,9 +53,13 @@ stato autorizzato esplicitamente da un umano e solo allora eseguito.
 - **Direttiva** dell'operatore del 2026-12-09 (da una sessione che ne ha avviata un'altra): «Fai funzionare su Linux
   (Omarchy/Hyprland) le funzioni di AI-Company-OS oggi solo per Windows, senza romperle su Windows»; vincolo: «quello
   che si fa su Omarchy non deve avere ripercussioni su Windows»; poi «Rendi tutto operativo per linux come su windows».
+- **Integrazione**, su richiesta dell'operatore del 2026-12-09 («Unisci il branch phase-38 e pubblicalo»; charter §8):
+  sei commit su `autonomous/phase-38-linux-host` sopra `8b881fb`, da `c06fa51` a `fe7dbc1`; fast-forward di `master` da
+  `8b881fb` a `fe7dbc1`, nessun merge commit, nessun force (`origin/master` era fermo a `8b881fb`); push di `master` e
+  del branch di fase. Poi, allo stesso modo, questo aggiornamento dello stato.
 - **Dove**: un clone da GitHub nella home di Linux, `~/code/Ai-Company-OS-linux`, branch `autonomous/phase-38-linux-host`
   da `master`. La cartella condivisa con Windows (`/mnt/windows/Users/gabry/AI-Company-OS`) non ha cambiato branch né
-  file. **Nessun push, nessun merge**: aspettano l'ok esplicito dell'operatore (charter §8).
+  file. Push e merge solo dopo l'ok esplicito dell'operatore (charter §8): vedi «Integrazione».
 - **Che cosa non funzionava su Linux** (verificato con `aicos` attivo): Software Hub tutto `UNKNOWN` e avvio rifiutato;
   terminale integrato con la sola PowerShell, non disponibile; Cestino e «Mostra in Esplora risorse» rifiutati; 3D
   Omniverse `UNKNOWN`; consumi e Knowledge Hub che cercavano `~/AppData`. Dettaglio in ADR-048 §1.
