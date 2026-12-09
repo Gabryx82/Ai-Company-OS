@@ -44,6 +44,64 @@ terza chiedeva un `FINAL_HANDOFF` aggiornato, e TASK-011 lo ha scritto.
 **Il charter §8 è stato rispettato**: l'agente si è fermato e ha preparato l'handoff; il merge è
 stato autorizzato esplicitamente da un umano e solo allora eseguito.
 
+## ▶▶▶▶▶▶▶▶▶▶▶▶▶▶▶▶▶▶▶▶▶▶▶▶ PHASE 38 — Il control plane su Linux: le funzioni del desktop accanto a quelle di Windows — 2026-12-09, sul branch `autonomous/phase-38-linux-host`, in attesa della review umana
+
+> **Leggere prima questa sezione.** Sostituisce, dove diverge, tutto ciò che segue. Control plane, console, catalogo
+> (V47, additiva), contratto API additivo (`GET /api/host`, tre campi opzionali del software), ADR-048. AI Engine non
+> toccato.
+
+- **Direttiva** dell'operatore del 2026-12-09 (da una sessione che ne ha avviata un'altra): «Fai funzionare su Linux
+  (Omarchy/Hyprland) le funzioni di AI-Company-OS oggi solo per Windows, senza romperle su Windows»; vincolo: «quello
+  che si fa su Omarchy non deve avere ripercussioni su Windows»; poi «Rendi tutto operativo per linux come su windows».
+- **Dove**: un clone da GitHub nella home di Linux, `~/code/Ai-Company-OS-linux`, branch `autonomous/phase-38-linux-host`
+  da `master`. La cartella condivisa con Windows (`/mnt/windows/Users/gabry/AI-Company-OS`) non ha cambiato branch né
+  file. **Nessun push, nessun merge**: aspettano l'ok esplicito dell'operatore (charter §8).
+- **Che cosa non funzionava su Linux** (verificato con `aicos` attivo): Software Hub tutto `UNKNOWN` e avvio rifiutato;
+  terminale integrato con la sola PowerShell, non disponibile; Cestino e «Mostra in Esplora risorse» rifiutati; 3D
+  Omniverse `UNKNOWN`; consumi e Knowledge Hub che cercavano `~/AppData`. Dettaglio in ADR-048 §1.
+- **Che cosa fa adesso** (ADR-048), scelto da `HostPlatform` (`os.name`), Windows invariato:
+  - **Software Hub**: tre campi per Linux nella voce del catalogo (`linuxExecutable`, `linuxExecutableArgs`,
+    `linuxDesktopId`; V47 li riempie per 16 programmi spediti con una build Linux, solo dove vuoti); rilevamento dal
+    `PATH` e dalle voci `.desktop` (XDG); avvio con il comando o `gtk-launch`, link con `xdg-open`, CLI nel terminale
+    dell'host (`$TERMINAL`, `xdg-terminal-exec`, kitty, foot, alacritty, ghostty, wezterm, konsole, gnome-terminal,
+    xfce4-terminal, xterm), processi in una sessione propria (`setsid`).
+  - **Terminale integrato**: la shell di login (`$SHELL`), chiave `shell`.
+  - **Esplora file**: Cestino freedesktop (Trash spec 1.0, nome riservato con `CREATE_NEW`, copia sicura fra dischi);
+    «Mostra nel file manager» con `org.freedesktop.FileManager1.ShowItems`, altrimenti `xdg-open`.
+  - **Ecosistema**: Ollama con `ollama serve`; `ProcessProbe` conosce i launcher generici di Linux e i collegamenti;
+    il pannello mostra e modifica il comando di questo host.
+  - **Consumi e Knowledge Hub**: cartelle XDG (`~/.config`, `~/.local/share`) al posto di `%APPDATA%`/`%LOCALAPPDATA%`.
+  - **Console**: `GET /api/host` dà piattaforma, terminale, nome del cestino e del file manager; la console li usa, e
+    finché non li ha usa quelli di Windows.
+- **Non portabile o rimandato**: TD-101 (3D Omniverse: script PowerShell), TD-102 (icone dei programmi su Linux),
+  TD-103 (testi descrittivi del catalogo che dicono «Windows Terminal»). `docs/DEBT_REGISTRY.md`, prossimo id `TD-104`.
+- **Test**: ogni comportamento nuovo visto rosso prima del verde (test nuovi: `HostEnvironmentTest` +7,
+  `LinuxSoftwareDetectionTest`, `LinuxLaunchPlanTest`, `TerminalShellsOnLinuxTest`, `LinuxDesktopShellTest`,
+  `UserDataFoldersTest`, `SkillLocationsOnLinuxTest`, `UsageFoldersOnLinuxTest`, `ProcessProbeOnLinuxTest`,
+  `EcosystemCommandOnLinuxTest`, `HostApiTest`, un caso in `ProjectFileOperationsApiTest`; console: `host.test.ts`,
+  un caso in `Terminal.test.tsx` e in `FileExplorer.test.tsx`). Mutazioni viste rosse: eseguibilità sul `PATH`, guardie
+  del Cestino, collegamenti simbolici nella copia, nomi del cestino nell'API, `useHost` nella console.
+- **Suite** (su Linux): backend `./mvnw test` **1014 test, 0 falliti**, 6 saltati (i casi solo Windows); console
+  `npm run typecheck` pulito e `npm test` **242/242** (44 file); AI Engine **82/82** (non toccato; pytest da un venv
+  di prova nello scratch, perché il venv dell'engine non ha pytest e non lo si è voluto modificare). Durante la suite
+  è emerso che anche `software_launch_target_check` (V12) rifiutava una voce desktop solo Linux: V47 lo allarga, con
+  la validazione del servizio (test rosso: 400 invece di 201).
+- **Verifica dal vivo**: il backend del clone su `:8099`, su una copia del database Linux (`pg_dump` in
+  `aicompany_phase38`, poi eliminata), con avvio dell'ecosistema e sincronizzazione delle skill spenti; il sistema di
+  `aicos` (`:8081`, `:5173`) non è stato toccato. V47 applicata; `GET /api/host` → `LINUX`, «Terminale predefinito»
+  (`xdg-terminal-exec`), «Cestino», «file manager»; shell offerte: `Shell (bash)`, Claude Code, OpenCode; Software Hub:
+  Antigravity, Codex e Claude Desktop **installati e avviabili**, gli altri «non installati» (verificato con
+  `command -v` e le voci `.desktop`: è vero), prima erano tutti `UNKNOWN`; ecosistema: `ollama serve`, `docker start
+  open-webui`, 3D Omniverse con il suo comando di Windows (TD-101). Cestino: un file di prova di un progetto di prova
+  (cartella in `/tmp`, quindi un altro disco) è finito in `~/.local/share/Trash` con il suo `.trashinfo`, e
+  `gio trash --restore` lo ha rimesso al suo posto. Terminale integrato: via WebSocket, `bash` in un pty vero ha
+  eseguito un comando. Consumi: Antigravity cercato in `~/.config/Antigravity` (nessuno stato salvato ancora: «nessun
+  dato» è vero). **Non provati dal vivo**, per non aprire finestre sul desktop dell'operatore: l'avvio di un programma
+  dal Software Hub, il terminale esterno di una CLI, «Mostra nel file manager»; li coprono i test dei comandi
+  (`LinuxLaunchPlanTest`, `LinuxDesktopShellTest`) e restano da provare a mano nella review.
+- **Per usarla su Omarchy**, dopo il merge: riavviare il backend (`aicos stop && aicos start`: applica V47) e ricaricare
+  la console. Per la review prima del merge: il clone in `~/code/Ai-Company-OS-linux`.
+
 ## ▶▶▶▶▶▶▶▶▶▶▶▶▶▶▶▶▶▶▶▶▶▶▶ PHASE 37, seguito — taste-skill sincronizzata: il Knowledge Hub copia intere le skill grandi — 2026-11-28, integrata in `master` e pushata il 2026-11-28
 
 > **Leggere prima questa sezione.** Sostituisce, dove diverge, tutto ciò che segue. Solo control plane (Knowledge Hub)

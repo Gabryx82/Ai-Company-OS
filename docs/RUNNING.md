@@ -64,6 +64,25 @@ All'avvio del control plane partono anche Ollama, Open WebUI e 3D Omniverse, se 
 da **Chat LLM**; se il container è fermo viene avviato con `docker start open-webui` (serve Docker
 Desktop attivo). Il nome del container e l'indirizzo si cambiano da *Configura*.
 
+## 0c. Su Linux (PHASE 38, ADR-048)
+
+Il control plane gira anche su Linux (provato su Omarchy/Hyprland) con le stesse funzioni del desktop, scelte dal
+sistema operativo; su Windows non cambia nulla.
+
+| Funzione | Su Linux |
+|---|---|
+| Software Hub | trova i programmi dal loro comando sul `PATH` (`linuxExecutable`) o dalla voce `.desktop` (`linuxDesktopId`) e li apre con il comando o con `gtk-launch`; i link delle app con `xdg-open`. Serve `gtk-launch` (pacchetto `gtk3`) per le voci senza comando |
+| Strumenti a riga di comando | si aprono nel terminale dell'host: `$TERMINAL`, se è un emulatore conosciuto, poi `xdg-terminal-exec`, kitty, foot, alacritty, ghostty, wezterm, konsole, gnome-terminal, xfce4-terminal, xterm |
+| Terminale integrato | la shell di login (`$SHELL`), al posto di PowerShell |
+| Esplora file | «Sposta nel Cestino» usa il Cestino freedesktop (`~/.local/share/Trash`), che il file manager ripristina; «Mostra nel file manager» usa `org.freedesktop.FileManager1` (`busctl`), altrimenti `xdg-open` sulla cartella |
+| Ecosistema all'avvio | Ollama parte con `ollama serve`, Open WebUI e LiteLLM con `docker start …`. **3D Omniverse no**: il suo avvio è uno script PowerShell (TD-101); un comando Linux si scrive da *Configura* → «Comando su Linux» |
+| Consumi e Knowledge Hub | le cartelle delle app in `~/.config` e `~/.local/share` (o `$XDG_CONFIG_HOME`, `$XDG_DATA_HOME`) |
+
+Il file dei segreti è `~/.aicos/local.env`. Docker deve essere raggiungibile dal processo del backend: dopo
+`usermod -aG docker $USER` serve un nuovo accesso (o, per una volta, `newgrp docker`), altrimenti i test con
+Testcontainers e l'avvio di Open WebUI falliscono. I test del backend si lanciano allo stesso modo:
+`newgrp docker <<< './mvnw test'` finché il gruppo non è attivo nella sessione.
+
 ## Prerequisiti
 - JDK 21
 - Docker Desktop in esecuzione (il daemon deve essere attivo, non solo installato)

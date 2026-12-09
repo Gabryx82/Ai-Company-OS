@@ -184,6 +184,9 @@ ferma a `TD-22`.
 | **TD-98** | A 375 px la console è più larga dello schermo: la barra in alto misura 390 px su ogni pagina (pagine larghe 406–453 px), e nella pagina Consumi e quote la tabella dei costi (`CostsCard`, senza scorrimento proprio) porta la pagina a 640 px. Misurato in PHASE 35 nello smoke; preesistente — la scheda «Misure degli agenti» scorre dentro sé e non cambia la larghezza | **chiuso** (PHASE 36): sotto i 600 px la barra in alto va a capo (ricerca su una riga sua, data e nome dell'utente nascosti); le tabelle di `CostsCard` e della pagina Modelli scorrono dentro `.table-scroll`; `.stack` ha `grid-template-columns: minmax(0, 1fr)`, la causa comune delle altre pagine larghe (Dashboard 453 px, Modelli 607 px). Misurato a 375 px nello smoke di PHASE 36: dieci pagine larghe 375 px (ADR-042 §7) | PHASE 35 |
 | **TD-99** | Nella suite intera della console due test vanno in timeout al limite predefinito di Vitest (5 s), uno diverso a ogni giro: «is in the navigation next to Agenti and loads its view on demand» (`App.test.tsx`, 6,7 s: il chunk pigro con three.js) e «shows every application's skills grouped by type and plugin…» (`views/knowledge/SkillHub.test.tsx`, 5,8 s). Da soli passano; con `--testTimeout=15000` passano tutti e 173. Visto in PHASE 35 a fine giornata, dopo la suite Java, con 11 GB liberi; nessuno dei due file è toccato dalla fase | **chiuso** (PHASE 36): `testTimeout: 15_000` nella configurazione di Vitest (`vite.config.ts`), con il motivo; `npm test` passa senza opzioni a mano (ADR-042 §7) | PHASE 35 |
 | **TD-100** | Il connettore di LM Studio non scrive i preset degli agenti: la documentazione di LM Studio indica la cartella (`~/.lmstudio/config-presets`) ma non il formato del file, e LM Studio non era installato sulla macchina per salvarne uno e leggerlo. Un formato ricostruito a memoria nella cartella di un'altra applicazione non si consegna: il connettore dice come stanno le cose e non scrive (ADR-043 §7) | **chiuso** il 2026-11-12, senza lavoro: per decisione dell'operatore LM Studio esce dall'ecosistema (non è installato); connettore e voce del catalogo tolti, V46 toglie la riga dai database (ADR-045 §2) | PHASE 37 |
+| **TD-101** | 3D Omniverse si avvia solo su Windows: il catalogo lo lancia con `powershell.exe -File %USERPROFILE%\3D Omniverse\start.ps1` e un virtualenv di Windows. Su Linux resta senza comando (ADR-048 §6); l'operatore può scriverne uno da *Configura* → «Comando su Linux» | aperto (LOW) | PHASE 38 |
+| **TD-102** | Le icone dei programmi su Linux non si leggono: `HostSoftwareIcons` le estrae con PowerShell; la voce `.desktop` ha un `Icon=` da risolvere nel tema `hicolor` (ADR-048 §10). La console mostra l'iniziale | aperto (LOW) | PHASE 38 |
+| **TD-103** | I testi descrittivi del catalogo (`purpose`, `configuration` del software, `howItWorks` dei target di esecuzione) dicono «Windows Terminal» anche su Linux: sono dati del catalogo uguali per ogni host (ADR-048 §10) | aperto (LOW) | PHASE 38 |
 
 **Al 2026-10-11 nessun debito era aperto**, in nessuno dei due spazi: gli ultimi (TD-50, TD-74, TD-83, TD-86,
 TD-87, TD-93…TD-96) sono chiusi per decisione dell'operatore, senza modifiche (`docs/PHASE32_DECISIONS.md`).
@@ -193,7 +196,10 @@ nessun debito è aperto.
 Dal 2026-11-10 era aperto **TD-100** (PHASE 37, LOW); **dal 2026-11-12 è chiuso** (ADR-045 §2): LM Studio è uscito
 dall'ecosistema. Nessun debito è aperto.
 
-**Prossimo identificatore libero: `TD-101`.**
+Dal 2026-12-09 sono aperti **TD-101**, **TD-102** e **TD-103** (PHASE 38, LOW, ADR-048 §10): ciò che su Linux resta
+non portabile o rimandato.
+
+**Prossimo identificatore libero: `TD-104`.**
 
 ## 6. Come si apre un debito nuovo
 
