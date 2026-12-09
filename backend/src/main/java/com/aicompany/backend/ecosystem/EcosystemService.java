@@ -7,6 +7,7 @@ import com.aicompany.backend.software.detect.Availability;
 import com.aicompany.backend.software.exception.SoftwareNotFoundException;
 import com.aicompany.backend.software.launch.LaunchPlan;
 import com.aicompany.backend.software.model.Software;
+import com.aicompany.backend.software.service.HostPlatform;
 import com.aicompany.backend.software.service.SoftwareService;
 import com.aicompany.backend.user.service.SecurityLog;
 import jakarta.annotation.PreDestroy;
@@ -235,9 +236,7 @@ public class EcosystemService {
             url = s.getUrl();
             health = s.getHealthUrl();
             availability = d.detection().availability().name();
-            command = s.getAppId() != null && s.getExecutable() == null ? "shell:AppsFolder\\" + s.getAppId()
-                    : s.getExecutable() == null ? null
-                    : (s.getExecutable() + (s.getExecutableArgs().isEmpty() ? "" : " " + String.join(" ", s.getExecutableArgs())));
+            command = commandOf(s, HostPlatform.current());
         } catch (SoftwareNotFoundException missing) {
             availability = "NOT_IN_CATALOG";
         }
@@ -246,6 +245,20 @@ public class EcosystemService {
                 ((Number) row.get("position")).intValue(), ((Number) row.get("startup_timeout_seconds")).intValue(),
                 Status.valueOf((String) row.get("last_status")), (String) row.get("last_message"),
                 at == null ? null : at.toInstant(), ((Number) row.get("version")).longValue(), !isDefault(key));
+    }
+
+    /** What starting the service runs, as shown in the console: the Linux command on Linux (ADR-048). */
+    static String commandOf(Software s, HostPlatform platform) {
+        if (platform == HostPlatform.LINUX && s.getLinuxExecutable() != null) {
+            return s.getLinuxExecutable()
+                    + (s.getLinuxExecutableArgs().isEmpty() ? "" : " " + String.join(" ", s.getLinuxExecutableArgs()));
+        }
+        if (platform == HostPlatform.LINUX && s.getLinuxDesktopId() != null) {
+            return "gtk-launch " + s.getLinuxDesktopId();
+        }
+        return s.getAppId() != null && s.getExecutable() == null ? "shell:AppsFolder\\" + s.getAppId()
+                : s.getExecutable() == null ? null
+                : (s.getExecutable() + (s.getExecutableArgs().isEmpty() ? "" : " " + String.join(" ", s.getExecutableArgs())));
     }
 
     private static boolean isDefault(String key) {

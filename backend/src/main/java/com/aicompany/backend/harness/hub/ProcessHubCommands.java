@@ -1,5 +1,6 @@
 package com.aicompany.backend.harness.hub;
 
+import com.aicompany.backend.software.service.UserDataFolders;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
@@ -43,9 +44,9 @@ class ProcessHubCommands implements HubCommands {
                        @Value("${aicos.sync.openclaw.cli:}") String openClawCli) {
         this.openClawCli = openClawCli;
         this.home = Path.of(home).toAbsolutePath().normalize();
+        // PHASE 38 (ADR-048): %LOCALAPPDATA% on Windows, ~/.local/share on Linux.
         this.localAppData = localAppData == null || localAppData.isBlank()
-                ? Optional.ofNullable(System.getenv("LOCALAPPDATA")).map(Path::of)
-                        .orElse(this.home.resolve("AppData").resolve("Local"))
+                ? UserDataFolders.localData(this.home)
                 : Path.of(localAppData);
         this.claudeCli = claudeCli;
         this.codexCli = codexCli;

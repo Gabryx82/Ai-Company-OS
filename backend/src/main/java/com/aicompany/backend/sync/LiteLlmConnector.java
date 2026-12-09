@@ -1,5 +1,6 @@
 package com.aicompany.backend.sync;
 
+import com.aicompany.backend.software.service.HostPlatform;
 import org.jspecify.annotations.Nullable;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
@@ -101,10 +102,10 @@ public class LiteLlmConnector implements AgentSyncConnector {
         if (file.isEmpty()) {
             return configured != null
                     ? new Status(Availability.NOT_CONFIGURED, "Il file di configurazione di LiteLLM non c'è: " + configured + ".",
-                    "Correggi AICOS_LITELLM_CONFIG in %USERPROFILE%\\.aicos\\local.env e riavvia AI Company OS.")
+                    "Correggi AICOS_LITELLM_CONFIG in " + HostPlatform.current().localEnvFile() + " e riavvia AI Company OS.")
                     : new Status(Availability.NOT_INSTALLED, "Nessun gateway LiteLLM trovato su questo computer.",
                     "Se ne usi uno, indica il suo file: AICOS_LITELLM_CONFIG=<percorso di config.yaml> in "
-                            + "%USERPROFILE%\\.aicos\\local.env.");
+                            + HostPlatform.current().localEnvFile() + ".");
         }
         if (!Files.isWritable(file.get())) {
             return new Status(Availability.NOT_CONFIGURED, "Il file " + file.get() + " non è scrivibile.",

@@ -1,5 +1,6 @@
 package com.aicompany.backend.sync;
 
+import com.aicompany.backend.software.service.HostPlatform;
 import org.jspecify.annotations.Nullable;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
@@ -76,7 +77,8 @@ public class OpenWebUiConnector implements AgentSyncConnector {
         if (apiKey.isEmpty()) {
             return new Status(Availability.NOT_CONFIGURED, "Open WebUI risponde su " + base + ", ma manca la sua chiave API.",
                     "In Open WebUI: Impostazioni → Account → Chiavi API, crea una chiave. Aggiungi "
-                            + "AICOS_OPENWEBUI_API_KEY=<la chiave> a %USERPROFILE%\\.aicos\\local.env e riavvia AI Company OS.");
+                            + "AICOS_OPENWEBUI_API_KEY=<la chiave> a " + HostPlatform.current().localEnvFile()
+                            + " e riavvia AI Company OS.");
         }
         SyncHttp.Response probe;
         try {

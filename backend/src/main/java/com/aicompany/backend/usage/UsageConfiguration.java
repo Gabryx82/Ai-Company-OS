@@ -1,5 +1,6 @@
 package com.aicompany.backend.usage;
 
+import com.aicompany.backend.software.service.UserDataFolders;
 import com.aicompany.backend.usage.local.AntigravityQuota;
 import com.aicompany.backend.usage.local.ClaudeCodeUsage;
 import com.aicompany.backend.usage.local.CodexRateLimits;
@@ -31,15 +32,15 @@ public class UsageConfiguration {
     /** PHASE 33 (ADR-038): the agent manager, plan subject {@code antigravity}. */
     @Bean
     AntigravityQuota antigravityQuota(
-            @Value("${aicos.usage.antigravity-home:${APPDATA:${user.home}/AppData/Roaming}/Antigravity}") String home) {
-        return new AntigravityQuota("antigravity", Path.of(home));
+            @Value("${aicos.usage.antigravity-home:}") String home) {
+        return new AntigravityQuota("antigravity", userData(home, "Antigravity"));
     }
 
     /** PHASE 33 (ADR-038): the IDE, plan subject {@code antigravity-ide}. */
     @Bean
     AntigravityQuota antigravityIdeQuota(
-            @Value("${aicos.usage.antigravity-ide-home:${APPDATA:${user.home}/AppData/Roaming}/Antigravity IDE}") String home) {
-        return new AntigravityQuota("antigravity-ide", Path.of(home));
+            @Value("${aicos.usage.antigravity-ide-home:}") String home) {
+        return new AntigravityQuota("antigravity-ide", userData(home, "Antigravity IDE"));
     }
 
     /** PHASE 33 (ADR-038): {@code AICOS_KIMI_CODE_API_KEY} from local.env; empty, Kimi Code is not asked. */
@@ -47,6 +48,17 @@ public class UsageConfiguration {
     KimiCodeUsage kimiCodeUsage(@Value("${aicos.usage.kimi-code-base-url:https://api.kimi.com/coding/v1}") String baseUrl,
                                 @Value("${aicos.usage.kimi-code-api-key:}") String apiKey, Clock usageClock) {
         return new KimiCodeUsage(baseUrl, apiKey, usageClock);
+    }
+
+    /**
+     * PHASE 38 (ADR-048): an app's data folder -- the configured one, or {@code folder} under the
+     * user's settings folder: {@code %APPDATA%} on Windows, {@code ~/.config} on Linux.
+     */
+    static Path userData(String configured, String folder) {
+        if (configured != null && !configured.isBlank()) {
+            return Path.of(configured.strip());
+        }
+        return UserDataFolders.config(Path.of(System.getProperty("user.home"))).resolve(folder);
     }
 
     @Bean

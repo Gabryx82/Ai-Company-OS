@@ -1,5 +1,6 @@
 package com.aicompany.backend.harness.hub;
 
+import com.aicompany.backend.software.service.UserDataFolders;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -106,13 +107,12 @@ public class SkillLocations {
                           ObjectProvider<JdbcTemplate> jdbc) {
         this.jdbc = jdbc;
         this.home = Path.of(home).toAbsolutePath().normalize();
+        // PHASE 38 (ADR-048): %APPDATA% and %LOCALAPPDATA% on Windows, ~/.config and ~/.local/share on Linux.
         this.appData = appData == null || appData.isBlank()
-                ? Optional.ofNullable(System.getenv("APPDATA")).map(Path::of)
-                        .orElse(this.home.resolve("AppData").resolve("Roaming")).toAbsolutePath().normalize()
+                ? UserDataFolders.config(this.home).toAbsolutePath().normalize()
                 : Path.of(appData).toAbsolutePath().normalize();
         this.localAppData = localAppData == null || localAppData.isBlank()
-                ? Optional.ofNullable(System.getenv("LOCALAPPDATA")).map(Path::of)
-                        .orElse(this.home.resolve("AppData").resolve("Local")).toAbsolutePath().normalize()
+                ? UserDataFolders.localData(this.home).toAbsolutePath().normalize()
                 : Path.of(localAppData).toAbsolutePath().normalize();
     }
 
