@@ -35,11 +35,20 @@ import java.util.concurrent.ConcurrentHashMap;
 @Component
 public class TerminalTickets {
 
-    /** The shells the terminal offers: catalog entries, resolved by detection. */
+    /** The shells the terminal offers on Windows: catalog entries, resolved by detection. */
     public static final Map<String, String> SHELLS = Map.of(
             "powershell", "PowerShell",
             "claude-code", "Claude Code",
             "opencode", "OpenCode");
+
+    /**
+     * PHASE 38 (ADR-048): on Linux the first shell is the operator's own, {@code $SHELL} -- what a
+     * terminal opened from the desktop starts -- and not a catalog entry: PowerShell is Windows'.
+     */
+    public static final String LINUX_SHELL = "shell";
+
+    /** Where a Linux shell is looked for when {@code $SHELL} names nothing that runs. */
+    static final List<Path> SYSTEM_SHELLS = List.of(Path.of("/bin/bash"), Path.of("/bin/sh"));
 
     static final Duration TTL = Duration.ofSeconds(30);
 
@@ -69,17 +78,51 @@ public class TerminalTickets {
         this.testCommand = testCommand == null ? List.of() : testCommand.stream().filter(s -> !s.isBlank()).toList();
     }
 
+    /** The shells of this machine, in the order the console shows them. */
+    List<String> keys() {
+        return host.linux() ? List.of(LINUX_SHELL, "claude-code", "opencode") : List.of("powershell", "claude-code", "opencode");
+    }
+
+    /** The operator's shell on Linux: {@code $SHELL} when it is a program that runs, else the system's. */
+    Optional<Path> loginShell() {
+        String chosen = host.variables().get("SHELL");
+        List<Path> candidates = new ArrayList<>();
+        if (chosen != null && chosen.strip().startsWith("/")) {
+            try {
+                candidates.add(Path.of(chosen.strip()));
+            } catch (java.nio.file.InvalidPathException e) {
+                // not a path: the system's shell, then
+            }
+        }
+        candidates.addAll(SYSTEM_SHELLS);
+        return candidates.stream().filter(p -> java.nio.file.Files.isRegularFile(p) && java.nio.file.Files.isExecutable(p))
+                .findFirst();
+    }
+
+    private String nameOf(String key) {
+        if (LINUX_SHELL.equals(key)) {
+            return "Shell (" + loginShell().map(p -> p.getFileName().toString()).orElse("sh") + ")";
+        }
+        return SHELLS.get(key);
+    }
+
     public List<ShellView> shells() {
         List<ShellView> out = new ArrayList<>();
-        for (String key : List.of("powershell", "claude-code", "opencode")) {
+        for (String key : keys()) {
+            if (LINUX_SHELL.equals(key)) {
+                Optional<Path> shell = loginShell();
+                out.add(new ShellView(key, nameOf(key), shell.isPresent(),
+                        shell.map(Path::toString).orElse("No shell found: $SHELL, /bin/bash and /bin/sh are missing")));
+                continue;
+            }
             try {
                 SoftwareService.Detected d = software.findByKey(key);
                 boolean available = d.detection().executable() != null
                         && d.detection().availability() != Availability.NOT_INSTALLED;
-                out.add(new ShellView(key, SHELLS.get(key), available,
+                out.add(new ShellView(key, nameOf(key), available,
                         available ? d.detection().executable().toString() : d.detection().detail()));
             } catch (RuntimeException e) {
-                out.add(new ShellView(key, SHELLS.get(key), false, e.getMessage()));
+                out.add(new ShellView(key, nameOf(key), false, e.getMessage()));
             }
         }
         if (!testCommand.isEmpty()) {
@@ -134,12 +177,16 @@ public class TerminalTickets {
         if ("test".equals(shell) && !testCommand.isEmpty()) {
             return testCommand;
         }
-        if (!SHELLS.containsKey(shell)) {
-            throw new RequestValidationException("shell", "must be one of " + String.join(", ", SHELLS.keySet()));
+        if (!keys().contains(shell)) {
+            throw new RequestValidationException("shell", "must be one of " + String.join(", ", keys()));
+        }
+        if (LINUX_SHELL.equals(shell)) {
+            return List.of(loginShell().map(Path::toString)
+                    .orElseThrow(() -> new SoftwareNotLaunchableException("No shell was found on this machine")));
         }
         SoftwareService.Detected d = software.findByKey(shell);
         if (d.detection().executable() == null || d.detection().availability() == Availability.NOT_INSTALLED) {
-            throw new SoftwareNotLaunchableException(SHELLS.get(shell) + " is not installed on this machine");
+            throw new SoftwareNotLaunchableException(nameOf(shell) + " is not installed on this machine");
         }
         return List.of(d.detection().executable().toString());
     }
