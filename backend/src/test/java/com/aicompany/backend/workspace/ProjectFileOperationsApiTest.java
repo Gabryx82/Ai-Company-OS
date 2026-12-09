@@ -23,6 +23,7 @@ import java.nio.file.Path;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.hasItem;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -226,6 +227,20 @@ class ProjectFileOperationsApiTest extends AbstractPostgresTest {
                 .andExpect(jsonPath("$.blockers[0]").value(containsString("struttura del workspace")));
         mockMvc.perform(get("/api/projects/" + id + "/browse/deletion").param("path", ".git"))
                 .andExpect(jsonPath("$.allowed").value(false));
+    }
+
+    /** PHASE 38 (ADR-048): on Linux the sentences name Linux's Trash and file manager, not Windows'. */
+    @Test
+    void onLinuxThePreviewNamesTheDesktopsOwnTrashAndFileManager() throws Exception {
+        desktop.namedAsOnLinux();
+        Files.createSymbolicLink(folder.resolve("collegamento"), folder.resolve("README.md"));
+
+        mockMvc.perform(get("/api/projects/" + id + "/browse/deletion").param("path", "README.md"))
+                .andExpect(jsonPath("$.deletes[0]").value("Il file «README.md» va nel Cestino."))
+                .andExpect(jsonPath("$.keeps[0]").value("Si ripristina dal Cestino, finché non lo svuoti."));
+        mockMvc.perform(get("/api/projects/" + id + "/browse/deletion").param("path", "collegamento"))
+                .andExpect(jsonPath("$.blockers[0]").value(containsString("si elimina dal file manager")))
+                .andExpect(jsonPath("$.blockers[0]").value(not(containsString("Windows"))));
     }
 
     @Test

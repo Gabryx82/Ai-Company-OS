@@ -21,6 +21,7 @@ public class FakeDesktop implements DesktopShell {
     private final List<Path> revealed = new ArrayList<>();
     private volatile String refusal;
     private volatile boolean holdOpen;
+    private volatile boolean linux;
     private Path bin;
 
     public synchronized void reset() {
@@ -28,6 +29,22 @@ public class FakeDesktop implements DesktopShell {
         revealed.clear();
         refusal = null;
         holdOpen = false;
+        linux = false;
+    }
+
+    /** PHASE 38 (ADR-048): the desktop calls its bin and its file manager as Linux does. */
+    public void namedAsOnLinux() {
+        this.linux = true;
+    }
+
+    @Override
+    public String trashName() {
+        return linux ? "Cestino" : DesktopShell.super.trashName();
+    }
+
+    @Override
+    public String fileManagerName() {
+        return linux ? "file manager" : DesktopShell.super.fileManagerName();
     }
 
     /** Every item is refused, with this reason -- a machine without a Recycle Bin. */

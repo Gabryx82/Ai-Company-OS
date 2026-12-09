@@ -43,7 +43,8 @@ import java.util.regex.Pattern;
  * <p>The rules of reading still hold (ADR-039 F1: every path inside the folder, links
  * included), and writing adds its own:
  * <ul>
- *   <li><b>Nothing is destroyed.</b> Removing moves to the Windows Recycle Bin, where the
+ *   <li><b>Nothing is destroyed.</b> Removing moves to the Windows Recycle Bin -- on Linux
+ *       (PHASE 38, ADR-048) to the freedesktop Trash -- where the
  *       operator restores it; where there is no bin, it is refused. Nothing overwrites a
  *       name that is already there.</li>
  *   <li><b>What AI Company OS stands on stays.</b> The structure of the workspace
@@ -100,7 +101,7 @@ public class ProjectFileOperations {
         String rel = WorkspacePaths.relativeText(root, source);
         refuseProtected(rel, "rinominato");
         if (isLink(source)) {
-            throw new WorkspacePathRefusedException("'" + rel + "' è un collegamento: si rinomina da Esplora risorse");
+            throw new WorkspacePathRefusedException("'" + rel + "' è un collegamento: si rinomina " + fromFileManager());
         }
         String name = validName(newName);
         String oldName = source.getFileName().toString();
@@ -189,15 +190,15 @@ public class ProjectFileOperations {
 
         Contents size = folder ? sizeOf(target) : null;
         if (link) {
-            preview.deletes("Il collegamento «" + rel + "» andrebbe nel Cestino di Windows.");
+            preview.deletes("Il collegamento «" + rel + "» andrebbe nel " + desktop.trashName() + ".");
         } else if (folder) {
-            preview.deletes("La cartella «" + rel + "» va nel Cestino di Windows con tutto ciò che contiene"
+            preview.deletes("La cartella «" + rel + "» va nel " + desktop.trashName() + " con tutto ciò che contiene"
                     + (size.over() ? "." : ": " + count(size.files(), "file", "file") + " e "
                     + count(size.folders(), "cartella", "cartelle") + ", " + bytes(size.bytes()) + "."));
         } else {
-            preview.deletes("Il file «" + rel + "» va nel Cestino di Windows.");
+            preview.deletes("Il file «" + rel + "» va nel " + desktop.trashName() + ".");
         }
-        preview.keeps("Si ripristina dal Cestino di Windows, finché non lo svuoti.");
+        preview.keeps("Si ripristina dal " + desktop.trashName() + ", finché non lo svuoti.");
 
         if (project.isArchived()) {
             preview.blocker("Il progetto è archiviato: i suoi file si leggono, non si cambiano da qui.");
@@ -209,15 +210,17 @@ public class ProjectFileOperations {
             preview.blocker("«" + rel + "» è il repository git: si cambia con git, non da qui.");
         }
         if (link) {
-            preview.blocker("«" + rel + "» è un collegamento: si elimina da Esplora risorse, dove si vede anche a che cosa punta.");
+            preview.blocker("«" + rel + "» è un collegamento: si elimina " + fromFileManager() + ", dove si vede anche a che "
+                    + "cosa punta.");
         }
         for (Use use : usesOf(projectId, rel)) {
             preview.blocker(use.sentence() + (use.path().equalsIgnoreCase(rel) ? "" : " (" + use.path() + ")"));
         }
         if (size != null && size.over()) {
             preview.blocker("La cartella è troppo grande da spostare da qui (oltre " + MAX_RECYCLE_ENTRIES + " elementi o "
-                    + bytes(MAX_RECYCLE_BYTES) + "): il Cestino potrebbe non contenerla e Windows la cancellerebbe per "
-                    + "sempre. Eliminala da Esplora risorse.");
+                    + bytes(MAX_RECYCLE_BYTES) + "): " + (desktop.trashName().contains("Windows")
+                    ? "il Cestino potrebbe non contenerla e Windows la cancellerebbe per sempre."
+                    : "il Cestino potrebbe non contenerla.") + " Eliminala " + fromFileManager() + ".");
         }
         desktop.recycleBinRefusal(target).ifPresent(preview::blocker);
         return preview.build();
@@ -246,6 +249,12 @@ public class ProjectFileOperations {
     }
 
     // --- rules ---------------------------------------------------------------------------
+
+    /** PHASE 38 (ADR-048): "da Esplora risorse" on Windows, "dal file manager" on Linux -- as the desktop calls it. */
+    private String fromFileManager() {
+        String name = desktop.fileManagerName();
+        return (name.startsWith("Esplora") ? "da " : "dal ") + name;
+    }
 
     /** A name Windows keeps as written, for one entry of one folder. */
     static String validName(String name) {

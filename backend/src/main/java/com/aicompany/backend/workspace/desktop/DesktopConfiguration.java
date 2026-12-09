@@ -14,6 +14,10 @@ public class DesktopConfiguration {
 
     @Bean
     DesktopShell desktopShell(HostEnvironment host, @Value("${aicos.launcher.enabled:true}") boolean launcherEnabled) {
+        // PHASE 38 (ADR-048): the freedesktop Trash and file manager on Linux.
+        if (host.linux()) {
+            return new LinuxDesktopShell(launcherEnabled, host);
+        }
         return new WindowsDesktopShell(host.windows(), launcherEnabled, host.variables());
     }
 }
