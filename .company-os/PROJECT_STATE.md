@@ -44,6 +44,52 @@ terza chiedeva un `FINAL_HANDOFF` aggiornato, e TASK-011 lo ha scritto.
 **Il charter §8 è stato rispettato**: l'agente si è fermato e ha preparato l'handoff; il merge è
 stato autorizzato esplicitamente da un umano e solo allora eseguito.
 
+## ▶▶▶▶▶▶▶▶▶▶▶▶▶▶▶▶▶▶▶▶▶▶▶▶▶ PHASE 39 — Un database per due sistemi: il passaggio di consegne tra Windows e Linux — 2026-12-15, sul branch `autonomous/phase-39-db-handoff`, in attesa della review umana
+
+> **Leggere prima questa sezione.** Sostituisce, dove diverge, tutto ciò che segue. Solo script (`scripts/`), ADR-049,
+> RUNNING §0d, `.gitattributes`; nessun cambio di control plane, console, AI Engine, contratto API o schema.
+
+- **Direttiva** dell'operatore del 2026-12-09: «Unisci il branch phase-38 e pubblicalo, poi windows e omarchy devono
+  essere sincronizzati, le modifiche ai progetti che faccio su omarchy li devo ritrovare in windows»; tra un database
+  solo, raggiungibile da entrambi, e il passaggio di consegne sul disco di Windows: «Passaggio di consegne». Il
+  2026-12-15: «Continua»; e, alla domanda se scaricare PowerShell per collaudare lo script di Windows su Linux: «Sì,
+  installalo».
+- **Dove**: il clone `~/code/Ai-Company-OS-linux`, branch `autonomous/phase-39-db-handoff` da `master` (`16c3735`). La
+  cartella condivisa con Windows è su `master` (fase 38) e non ha questi file finché la fase non è integrata. **Nessun
+  push, nessun merge**: aspettano l'ok esplicito dell'operatore (charter §8).
+- **Che cosa fa** (ADR-049): chi si ferma consegna il suo database nella `.aicos` di Windows (`handoff`), chi parte lo
+  prende se è più recente. Le cartelle dei progetti passano tra `C:\Users\…` e `/mnt/windows/Users/…`.
+  - `scripts/db-handoff.sh` (Linux) e `scripts/db-handoff.ps1` (Windows): `in`, `out`, `watch`, `status`,
+    `use-shared`, `keep-local`. Escono con 0, 3 (conflitto: niente cambia) o 1.
+  - `scripts/db-handoff-pg.sh` gira dentro il container PostgreSQL: dump, impronta, ripristino in un database nuovo,
+    scambio dei nomi. Il database di prima resta come `<db>_prev_<ora>`, tre copie.
+  - L'impronta ignora accessi, sessioni, colonne di servizio del login e scansione delle skill. Sul database vero,
+    acceso e senza nessuno al lavoro, non è cambiata (`39e1b697…` alle 10:09 e alle 10:13 del 2026-12-15).
+  - `start-dev.ps1`: `in` prima di AI Engine e control plane, poi un processo nascosto `watch` (consegna ogni minuto e
+    all'arresto); `-NoHandoff`. Nuovo `stop-dev.ps1`: ferma console, control plane ed engine e consegna.
+  - `.gitattributes`: `*.sh` sempre LF (il checkout di Windows è `autocrlf=true` e Linux lo usa).
+- **Collaudo**, su database di prova creati e tolti dagli script (quello vero è solo letto):
+  - `scripts/db-handoff-test.sh`: **13 scenari, tutti verdi**. Andata e ritorno con le cartelle spostate; niente
+    consegna senza modifiche; un accesso, l'ultimo login e la scansione delle skill non contano; conflitto in `in` e in
+    `out` senza toccare nulla, una copia per stato; `use-shared`; `keep-local`; consegna rovinata rifiutata; database
+    in uso rifiutato senza database temporanei rimasti; `watch` che consegna mentre il control plane gira e un'ultima
+    volta quando si ferma; helper con fine riga CRLF.
+  - `scripts/db-handoff-test.ps1` con PowerShell 7.7.1 su Linux: **9 scenari, tutti verdi**, ogni consegna da uno
+    script all'altro (Windows→Linux, Linux→Windows, conflitti nei due sensi, `watch`), file `.meta` senza BOM e senza
+    CR.
+  - **Non provato**: Windows PowerShell 5.1 su Windows vero (qui non c'è). Le sue differenze note sono gestite
+    (ADR-049 §9); la prima prova è il prossimo avvio di Windows con la fase integrata. Se `in` fallisce, l'avvio
+    prosegue con il database di Windows; un `out` di un sistema non allineato dà conflitto e non sovrascrive.
+- **Su Omarchy, fuori dal repository**: `~/.local/bin/aicos` usa la `.aicos` di Windows come `AICOS_HOME` (prima
+  `~/.aicos`, identica: nessun file solo lì). Prende la consegna in `aicos start` e la dà in `aicos stop`, tiene il
+  `watch` mentre gira, e ha il nuovo comando `aicos handoff`. Senza `scripts/db-handoff.sh` nella cartella condivisa
+  dice che il passaggio non è disponibile. Copia del vecchio `aicos` in `~/.local/share/aicos-linux/`.
+- **Debiti**: TD-104 (la scansione delle skill registra «aggiunte» e «tolte» a ogni cambio di sistema), TD-105 (si
+  spostano solo le cartelle dei progetti sotto la cartella dell'utente). Prossimo identificatore libero `TD-106`.
+- **Dopo il merge**: aggiornare la cartella condivisa a `master`, riavviare con `aicos stop && aicos start` (`stop`
+  fa la prima consegna, la 1); su Windows spegnere l'avvio rapido (`powercfg /h off`) e avviare con `start-dev.ps1`,
+  che prende la consegna di Linux e conserva il database di Windows come `aicompany_prev_…`.
+
 ## ▶▶▶▶▶▶▶▶▶▶▶▶▶▶▶▶▶▶▶▶▶▶▶▶ PHASE 38 — Il control plane su Linux: le funzioni del desktop accanto a quelle di Windows — 2026-12-09, integrata in `master` e pushata il 2026-12-09
 
 > **Leggere prima questa sezione.** Sostituisce, dove diverge, tutto ciò che segue. Control plane, console, catalogo

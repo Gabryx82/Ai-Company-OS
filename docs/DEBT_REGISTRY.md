@@ -187,6 +187,8 @@ ferma a `TD-22`.
 | **TD-101** | 3D Omniverse si avvia solo su Windows: il catalogo lo lancia con `powershell.exe -File %USERPROFILE%\3D Omniverse\start.ps1` e un virtualenv di Windows. Su Linux resta senza comando (ADR-048 §6); l'operatore può scriverne uno da *Configura* → «Comando su Linux» | aperto (LOW) | PHASE 38 |
 | **TD-102** | Le icone dei programmi su Linux non si leggono: `HostSoftwareIcons` le estrae con PowerShell; la voce `.desktop` ha un `Icon=` da risolvere nel tema `hicolor` (ADR-048 §10). La console mostra l'iniziale | aperto (LOW) | PHASE 38 |
 | **TD-103** | I testi descrittivi del catalogo (`purpose`, `configuration` del software, `howItWorks` dei target di esecuzione) dicono «Windows Terminal» anche su Linux: sono dati del catalogo uguali per ogni host (ADR-048 §10) | aperto (LOW) | PHASE 38 |
+| **TD-104** | La scansione delle skill (`SkillSync`, ADR-036) registra le cartelle della macchina su cui gira, ma vive nel database che Windows e Linux si passano (ADR-049): a ogni cambio di sistema trova le cartelle dell'altro e il registro della sincronizzazione mostra skill «aggiunte» e «tolte» che nessuno ha toccato. Non conta come modifica per il passaggio (ADR-049 §5) | aperto (LOW) | PHASE 39 |
+| **TD-105** | Il passaggio di consegne sposta tra `C:\Users\…` e `/mnt/windows/Users/…` solo `projects.workspace_path`: i percorsi nello storico (comandi e letture dei passaggi di consegne tra agenti, eventi di sicurezza, configurazione del software, sorgenti delle skill) e le cartelle dei progetti fuori dalla cartella dell'utente restano nella forma dell'altro sistema (ADR-049 §7, §11) | aperto (LOW) | PHASE 39 |
 
 **Al 2026-10-11 nessun debito era aperto**, in nessuno dei due spazi: gli ultimi (TD-50, TD-74, TD-83, TD-86,
 TD-87, TD-93…TD-96) sono chiusi per decisione dell'operatore, senza modifiche (`docs/PHASE32_DECISIONS.md`).
@@ -199,7 +201,10 @@ dall'ecosistema. Nessun debito è aperto.
 Dal 2026-12-09 sono aperti **TD-101**, **TD-102** e **TD-103** (PHASE 38, LOW, ADR-048 §10): ciò che su Linux resta
 non portabile o rimandato.
 
-**Prossimo identificatore libero: `TD-104`.**
+Dal 2026-12-15 sono aperti anche **TD-104** e **TD-105** (PHASE 39, LOW, ADR-049 §11): ciò che il passaggio di
+consegne del database tra Windows e Linux lascia com'è.
+
+**Prossimo identificatore libero: `TD-106`.**
 
 ## 6. Come si apre un debito nuovo
 

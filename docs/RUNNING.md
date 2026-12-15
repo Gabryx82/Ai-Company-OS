@@ -83,6 +83,63 @@ Il file dei segreti è `~/.aicos/local.env`. Docker deve essere raggiungibile da
 Testcontainers e l'avvio di Open WebUI falliscono. I test del backend si lanciano allo stesso modo:
 `newgrp docker <<< './mvnw test'` finché il gruppo non è attivo nella sessione.
 
+## 0d. Windows e Linux sullo stesso PC: il passaggio di consegne del database (PHASE 39, ADR-049)
+
+In dual boot i due sistemi usano lo stesso codice e gli stessi progetti, perché Linux li apre sul disco di Windows. Il
+database invece è uno per sistema, ognuno nel suo PostgreSQL. Il database passa dall'uno all'altro con un **passaggio
+di consegne** nella cartella `.aicos` di Windows (`handoff`): chi si ferma consegna, chi parte prende.
+
+- **Windows**: `.\scripts\start-dev.ps1` prende la consegna di Linux prima del control plane e lascia un processo
+  nascosto che consegna ogni minuto e quando il control plane si ferma. Prima di riavviare in Linux:
+  `.\scripts\stop-dev.ps1`, che ferma tutto e consegna subito.
+- **Linux**: lo stesso con `scripts/db-handoff.sh`: `in` prima del control plane, `watch` mentre gira, `out`
+  all'arresto e allo spegnimento. `AICOS_HOME` deve essere la `.aicos` di Windows,
+  `/mnt/windows/Users/<utente>/.aicos`, così segreti, libreria e istantanee sono gli stessi.
+
+Le cartelle dei progetti passano da `C:\Users\<utente>\…` a `/mnt/windows/Users/<utente>/…` e ritorno, sotto la
+cartella che contiene `AICOS_HOME` (`AICOS_HANDOFF_ROOT` per un'altra). Le sessioni non passano: dopo il cambio di
+sistema si accede di nuovo.
+
+```bash
+scripts/db-handoff.sh status          # Windows: .\scripts\db-handoff.ps1 status
+```
+
+**Conflitto.** Succede se un sistema si spegne senza consegnare una modifica e poi l'altro modifica e consegna. In
+quel caso lo script esce con 3 e non cambia nulla, e l'avvio prosegue con il database del sistema. Si tiene uno dei
+due, a control plane fermo:
+- `use-shared` prende l'altro; questo database resta come `aicompany_prev_…`;
+- `keep-local` consegna questo; l'altro resta come file `replaced-…` nella cartella `handoff`.
+
+**Allo spegnimento di Linux**, un'unità systemd consegna prima che Docker e il disco di Windows si fermino:
+
+```ini
+# /etc/systemd/system/aicos-handoff.service, poi: sudo systemctl enable --now aicos-handoff.service
+[Unit]
+Description=AI Company OS: hand the database over to Windows at shutdown (ADR-049)
+After=docker.service
+RequiresMountsFor=/mnt/windows
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+User=<utente>
+SupplementaryGroups=docker
+Environment=AICOS_HOME=/mnt/windows/Users/<utente>/.aicos
+ExecStart=/usr/bin/true
+ExecStop=/bin/bash /mnt/windows/Users/<utente>/AI-Company-OS/scripts/db-handoff.sh out
+TimeoutStopSec=120
+
+[Install]
+WantedBy=multi-user.target
+```
+
+Su Windows l'**avvio rapido** va spento (`powercfg /h off`, da amministratore). Altrimenti Windows lascia il disco in
+ibernazione, Linux lo monta in sola lettura e non può consegnare.
+
+Collaudo, su database di prova che lo script crea e toglie (il database vero è solo letto):
+`scripts/db-handoff-test.sh` per bash; `pwsh scripts/db-handoff-test.ps1` per lo script di Windows contro quello di
+Linux.
+
 ## Prerequisiti
 - JDK 21
 - Docker Desktop in esecuzione (il daemon deve essere attivo, non solo installato)
