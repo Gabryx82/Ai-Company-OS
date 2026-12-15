@@ -3,13 +3,20 @@
   Starts the whole AI Company OS stack for local development, each service in its own window.
 
 .DESCRIPTION
-  1. PostgreSQL (docker compose), and waits until it accepts connections.
+  1. PostgreSQL (docker compose), and waits until it accepts connections. Then takes the database
+     Linux handed over on this PC, when it is newer (scripts\db-handoff.ps1 in; PHASE 39, ADR-049).
   2. The AI Engine (ai-engine, Python), creating its virtualenv on first use.   -> http://127.0.0.1:8090
   3. The control plane (backend, Spring Boot, profile dev).                    -> http://localhost:8081
   4. The operator console (frontend, Vite).                                    -> http://localhost:5173
 
   A service whose port is already listening is not started again, so the script can be re-run after
   one window was closed or failed.
+
+  While the control plane runs, a hidden process hands the database over to Linux every minute and
+  once more when the control plane stops (scripts\db-handoff.ps1 watch; its log is
+  %USERPROFILE%\.aicos\handoff\watch-windows.log). .\scripts\stop-dev.ps1 stops the stack and hands
+  the database over at once: run it before restarting into Linux. -NoHandoff leaves the handoff out;
+  so does any -Database other than aicompany.
 
   Sign in to the console as "admin" (PHASE 15, ADR-024). On first use the script creates the local
   secrets file %USERPROFILE%\.aicos\local.env (scripts\init-local-secrets.ps1) with a random admin
@@ -28,7 +35,8 @@
 #>
 param(
   [string]$Database = "aicompany",
-  [switch]$SkipFrontend
+  [switch]$SkipFrontend,
+  [switch]$NoHandoff
 )
 
 $ErrorActionPreference = "Stop"
@@ -81,6 +89,25 @@ for ($i = 0; $i -lt 30; $i++) {
 }
 $ErrorActionPreference = "Stop"
 if (-not $ready) { throw "PostgreSQL did not become ready; see 'docker compose logs postgres'" }
+
+# PHASE 39 (ADR-049): Linux on this PC may have handed the database over. It is taken before anything
+# opens the database; with the control plane already running it is left for the next start.
+$handoff = (-not $NoHandoff) -and ($Database -eq "aicompany") -and (-not (Test-Listening 8081))
+if ($handoff) {
+  Write-Host "== Database handoff from Linux" -ForegroundColor Cyan
+  $taken = 1
+  try {
+    & (Join-Path $PSScriptRoot "db-handoff.ps1") in -Database $Database
+    $taken = $LASTEXITCODE
+  } catch {
+    Write-Host "   $_" -ForegroundColor Red
+  }
+  if ($taken -eq 3) {
+    Write-Host "   Starting with this system's database. Settle the conflict above before working here." -ForegroundColor Yellow
+  } elseif ($taken -ne 0) {
+    Write-Host "   The handoff was not taken; starting with this system's database." -ForegroundColor Yellow
+  }
+}
 
 Write-Host "== AI Engine" -ForegroundColor Cyan
 if (Test-Listening 8090) {
@@ -140,8 +167,18 @@ if (-not $up) {
   Write-Host "The control plane did not come up. Read the window titled 'AICOS control plane :8081'." -ForegroundColor Red
   exit 1
 }
+if ($handoff) {
+  # Hidden: it ends by itself, after a last handoff, once the control plane stops.
+  $watchLog = Join-Path $secretsHome "handoff\watch-windows.log"
+  [IO.Directory]::CreateDirectory((Split-Path -Parent $watchLog)) | Out-Null
+  $watch = "& '$(Join-Path $PSScriptRoot 'db-handoff.ps1')' watch -Database $Database *> '$watchLog'"
+  Start-Process $powershell -WindowStyle Hidden -ArgumentList "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", $watch
+}
 Write-Host "Console:        http://localhost:5173" -ForegroundColor Green
 Write-Host "Control plane:  http://localhost:8081   (sign in as admin: .\scripts\init-local-secrets.ps1 -Show)"
 Write-Host "AI Engine:      http://127.0.0.1:8090   (local models through Ollama if it is running)"
 Write-Host "Ecosystem:      Ollama, Open WebUI and 3D Omniverse start with the control plane when marked so"
 Write-Host "                (Impostazioni > Ecosistema all'avvio); one that fails does not stop the others."
+if ($handoff) {
+  Write-Host "Database:       handed over to Linux every minute; before restarting into Linux: .\scripts\stop-dev.ps1"
+}
