@@ -4,3 +4,7 @@
 # checkout with core.autocrlf=true would turn them into CRLF -- a project made from
 # a Windows clone would differ from one made anywhere else. Always LF.
 backend/src/main/resources/workspace-templates/*.md text eol=lf
+
+# Shell scripts run on Linux and inside the PostgreSQL container, also from the Windows checkout that
+# Linux reads on a dual boot (ADR-049): a CR at the end of a line breaks them. Always LF.
+*.sh text eol=lf
