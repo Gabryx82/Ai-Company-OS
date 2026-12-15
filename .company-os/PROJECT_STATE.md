@@ -44,7 +44,7 @@ terza chiedeva un `FINAL_HANDOFF` aggiornato, e TASK-011 lo ha scritto.
 **Il charter §8 è stato rispettato**: l'agente si è fermato e ha preparato l'handoff; il merge è
 stato autorizzato esplicitamente da un umano e solo allora eseguito.
 
-## ▶▶▶▶▶▶▶▶▶▶▶▶▶▶▶▶▶▶▶▶▶▶▶▶▶ PHASE 39 — Un database per due sistemi: il passaggio di consegne tra Windows e Linux — 2026-12-15, sul branch `autonomous/phase-39-db-handoff`, in attesa della review umana
+## ▶▶▶▶▶▶▶▶▶▶▶▶▶▶▶▶▶▶▶▶▶▶▶▶▶ PHASE 39 — Un database per due sistemi: il passaggio di consegne tra Windows e Linux — 2026-12-15, integrata in `master` e pushata il 2026-12-15
 
 > **Leggere prima questa sezione.** Sostituisce, dove diverge, tutto ciò che segue. Solo script (`scripts/`), ADR-049,
 > RUNNING §0d, `.gitattributes`; nessun cambio di control plane, console, AI Engine, contratto API o schema.
@@ -55,8 +55,14 @@ stato autorizzato esplicitamente da un umano e solo allora eseguito.
   2026-12-15: «Continua»; e, alla domanda se scaricare PowerShell per collaudare lo script di Windows su Linux: «Sì,
   installalo».
 - **Dove**: il clone `~/code/Ai-Company-OS-linux`, branch `autonomous/phase-39-db-handoff` da `master` (`16c3735`). La
-  cartella condivisa con Windows è su `master` (fase 38) e non ha questi file finché la fase non è integrata. **Nessun
-  push, nessun merge**: aspettano l'ok esplicito dell'operatore (charter §8).
+  cartella condivisa con Windows era su `master` (fase 38). Push e merge solo dopo l'ok esplicito dell'operatore
+  (charter §8): vedi «Integrazione».
+- **Integrazione**, su richiesta dell'operatore del 2026-12-15 (alla domanda se unire la fase in `master`, pubblicarla
+  e aggiornare la cartella condivisa: «Sì, unisci e pubblica»; charter §8): quattro commit su
+  `autonomous/phase-39-db-handoff` sopra `16c3735`, da `5c26bd2` a `ba61029`; fast-forward di `master` da `16c3735` a
+  `ba61029`, nessun merge commit, nessun force (`origin/master` era fermo a `16c3735`); push di `master` e del branch di
+  fase. Poi, allo stesso modo, questo aggiornamento dello stato. Alla stessa domanda, per l'unità di spegnimento su
+  Omarchy: «Sì, installala».
 - **Che cosa fa** (ADR-049): chi si ferma consegna il suo database nella `.aicos` di Windows (`handoff`), chi parte lo
   prende se è più recente. Le cartelle dei progetti passano tra `C:\Users\…` e `/mnt/windows/Users/…`.
   - `scripts/db-handoff.sh` (Linux) e `scripts/db-handoff.ps1` (Windows): `in`, `out`, `watch`, `status`,
